@@ -12,11 +12,17 @@
 
 ## Что уже содержит ядро
 
-Граница форка — стабильный тег SagerNet `v1.14.5` (`a6844a78`). Ядро содержит AmneziaWG в endpoint WireGuard, XHTTP, DNSTT для потока через фиксированный TCP backend, привязку пользователя к Clash-соединениям и лимиты полосы. Профиль поставки с TrustTunnel и Mieru описан в [разделе о v1.14.5](#переход-на-sing-box-v1145). [База форка](../../release/FORK_UPSTREAM_BASE)
+Граница форка — стабильный тег SagerNet `v1.14.7` (`36c518d8`). Ядро содержит AmneziaWG в endpoint WireGuard, XHTTP, DNSTT для потока через фиксированный TCP backend, привязку пользователя к Clash-соединениям и лимиты полосы. Профиль поставки с TrustTunnel и Mieru описан в [разделе о v1.14.5](#переход-на-sing-box-v1145). [База форка](../../release/FORK_UPSTREAM_BASE)
 
 Релиз собирает Go 1.26.11. Профиль десктопных бинарников хранится в `DEFAULT_TAGS` release workflow. Набор тегов Makefile отличается. Android собирает две AAR c gomobile и NDK. PR CI проверяет границу форка, embedded WireGuard, AWG, DNSTT, регрессии и конфиг. Verify расширяет проверки на системы и архитектуры, mobile и уязвимости. Релизный workflow выпускает контрольные суммы и attestations для точного тега. [Сборка](build.md) · [Граница форка](../../release/FORK_OWNED) · [CI](../../.github/workflows/ci.yml) · [Verify](../../.github/workflows/verify.yml) · [Release](../../.github/workflows/release.yml)
 
-Ветка `stable` проверена на `593b9b2e`. Пять коммитов после тега меняют tfo-go, настройки Go и тестов, снимки heap и ширину типа записи kTLS. Для базы выбран `v1.14.5`. [Сравнение с stable](https://github.com/SagerNet/sing-box/compare/a6844a780ba173e189a018d0ac62df67cd50b8e9...593b9b2e6b566befd13c9bdcf343b528fd5cab06)
+## Переход на sing-box v1.14.7
+
+**1 декабря 2026 года.** В `d2276731` влит стабильный тег `v1.14.7` (`36c518d8`). Изменения затрагивают существующие транспорты, DNS и TUN. Состав реестра и релизные теги совпадают с предыдущей ревизией форка. Пин sing-tun обновлён до `dcdf1d3ba7de`. Проверка этой итерации охватывает стабильный тег. Более свежие HEAD ветки разработки SagerNet, Hiddify и сторонних проектов ещё предстоит проверить. [Сравнение стабильных тегов](https://github.com/SagerNet/sing-box/compare/a6844a780ba173e189a018d0ac62df67cd50b8e9...36c518d82febfc36a2ce65ab5557ab14948e9afa)
+
+- На Linux прошла кросс-компиляция семи десктопных целей (Linux amd64, arm64 и armv7, Windows amd64 и arm64, macOS amd64 и arm64). Проверены пять прежних конфигурационных профилей. В изолированном прогоне с контролируемым TLS выполнились тесты 32 Go-пакетов, отдельно прошли девять пакетов с `-race`.
+- В захвате Linux TUN на внешнем интерфейсе было ноль открытых пакетов к контрольным адресам при работающем и при отключённом реле, по шесть попыток в каждом режиме. В тесте с публичным TLS один раз возник `EOF` на рукопожатии. Три повторных сетевых прогона прошли на обеих ревизиях (`fc071a21` и `d2276731`).
+- Размер stripped-бинарника Linux вырос с 51 437 730 до 51 486 882 байт (+49 152). Обе сборки использовали Go 1.26.11 и одинаковые build tags.
 
 ## Обновление безопасности от 27 ноября 2026 года
 
@@ -27,6 +33,8 @@
 Размер stripped-бинарника Linux/amd64 уменьшился с 50 319 625 до 49 885 346 байт (−434 279 байт). При одинаковом chi `v5.4.0` разница от удаления тегов NaiveProxy и Cronet составила 442 471 байт. Все три сборки использовали Go 1.26.11, `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false` и одинаковые флаги линковки.
 
 ## Переход на sing-box v1.14.5
+
+При выборе `v1.14.5` ветка `stable` была проверена на `593b9b2e`. Пять коммитов после тега меняли tfo-go, настройки Go и тестов, снимки heap и ширину типа записи kTLS. [Сравнение с тогдашней stable](https://github.com/SagerNet/sing-box/compare/a6844a780ba173e189a018d0ac62df67cd50b8e9...593b9b2e6b566befd13c9bdcf343b528fd5cab06)
 
 База форка обновлена до тега `v1.14.5` (`a6844a78`). OpenVPN, OpenConnect и Cloudflare Tunnel остаются за upstream-тегами `with_openvpn`, `with_openconnect` и `with_cloudflared`. В ветке разработки на `fb93a6f4` зарегистрирован endpoint MASQUE со стороной сервера в `protocol/masque/server.go`. В выбранном стабильном теге этой регистрации ещё нет. Релизные профили `v1.14.5-vpnctl.1` для Linux, Windows, macOS и обеих Android AAR включают `with_turnrelay`, `with_trusttunnel` и `with_mieru`. Пользовательские сборки управляют этими транспортами отдельными тегами. [Стабильный реестр](https://github.com/SagerNet/sing-box/blob/a6844a780ba173e189a018d0ac62df67cd50b8e9/include/registry.go) · [Реестр разработки](https://github.com/SagerNet/sing-box/blob/fb93a6f49d2357abd3290e518a477c944a2ff827/include/registry.go) · [Сервер MASQUE](https://github.com/SagerNet/sing-box/blob/fb93a6f49d2357abd3290e518a477c944a2ff827/protocol/masque/server.go)
 

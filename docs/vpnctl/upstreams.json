@@ -3,8 +3,8 @@
   "repositories": [
     {
       "repo": "SagerNet/sing-box",
-      "refs": {"HEAD": "fb93a6f49d2357abd3290e518a477c944a2ff827", "stable": "593b9b2e6b566befd13c9bdcf343b528fd5cab06"},
-      "release": "v1.14.5",
+      "refs": {"HEAD": "fb93a6f49d2357abd3290e518a477c944a2ff827", "stable": "36c518d82febfc36a2ce65ab5557ab14948e9afa"},
+      "release": "v1.14.7",
       "issues": {"4534": "2026-09-15T06:43:09Z"},
       "paths": ["include/*", "option/*", "protocol/*", "transport/*", "adapter/*", "route/*", "dns/*", "go.mod"]
     },

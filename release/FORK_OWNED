@@ -77,7 +77,7 @@ constant/v2ray.go +1 -0
 experimental/clashapi/connections.go +1 -0
 # Module pins carry security fixes ahead of upstream for grpc, chi, dhcp and x/ modules.
 go.mod +45 -22
-go.sum +120 -21
+go.sum +122 -23
 include/registry.go +2 -0
 option/v2ray_transport.go +6 -0
 option/wireguard.go +1 -0
