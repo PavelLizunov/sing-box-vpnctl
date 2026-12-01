@@ -26,6 +26,7 @@ README.md
 README.ru.md
 docs/vpnctl/*
 include/dnstt.go
+include/connectudp*.go
 include/mieru*.go
 include/turn.go
 include/turn_stub.go
@@ -34,6 +35,7 @@ include/turnrelay*.go
 include/trusttunnel*.go
 include/v2rayxhttp.go
 option/dnstt.go
+option/connectudp.go
 option/mieru*.go
 option/trusttunnel.go
 option/v2ray_xhttp*.go
@@ -41,6 +43,7 @@ option/vpnctl_user_bandwidth.go
 option/vpnctl_user_bandwidth_test.go
 option/wireguard_awg*.go
 protocol/dnstt/*
+protocol/connectudp/*
 protocol/mieru/*
 protocol/trusttunnel/*
 protocol/turn/*

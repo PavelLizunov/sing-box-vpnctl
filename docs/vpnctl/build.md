@@ -16,6 +16,8 @@ Desktop release binaries and both Android AARs exclude the NaiveProxy outbound a
 
 The optional `with_turn` tag adds [TURN over TLS](turn.md) for controlled relays. Release profiles omit it.
 
+The optional `with_connectudp` tag adds the [HTTP/3 CONNECT-UDP outbound](transports.md#connect-udp). It works independently of `with_quic`. Release profiles omit it.
+
 Desktop release profiles and both Android AARs include `with_turnrelay`. The tag enables [TurnRelay exit](turnrelay.md) with static TURN credentials, a pinned exit certificate, and two allocations by default. To build the Android AARs from this checkout, install the gomobile tools with `make lib_install` and run `go run -tags with_turnrelay ./cmd/internal/build_libbox -target android`. Omit `with_turnrelay` for a custom build that excludes the outbound.
 
 ## Building from source

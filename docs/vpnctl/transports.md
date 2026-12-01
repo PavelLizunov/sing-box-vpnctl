@@ -42,6 +42,36 @@
 
 В форке сохранены chi `v5.4.0` и `x/crypto v0.59.0`. Новое соединение WireGuard использует upstream `ListenPacket` и атомарный указатель, а локальные изменения для reserved-байтов AWG сохранены. Опциональный TURN перенесён на `tls.ClientOptions`. Тесты TURN и WireGuard через TURN с `-race` прошли. Для вложенного wireguard-go сохранён локальный vendor со своими изменениями. Upstream-патч сохранения порта при неподдерживаемом семействе адресов в этом vendor пока отсутствует. [Патч upstream](https://github.com/SagerNet/wireguard-go/commit/afd160a056dc45a17d04fad4c4647fa7144f00c5) Сборка Linux/amd64 с новыми релизными тегами отклоняет outbound NaiveProxy и исключает Cronet из метаданных. Проверены также заглушки без тегов TrustTunnel и Mieru. Тесты TrustTunnel по HTTP/2 и HTTP/3 и Mieru по TCP и UDP проверяют loopback. Замеров на внешней сети для этой ревизии нет.
 
+## CONNECT-UDP
+
+**Решение от 1 декабря 2026 года.** UDP outbound `connect-udp` реализует RFC 9298 через HTTP/3 Extended CONNECT. Он использует стандартный путь `/.well-known/masque/udp/{target_host}/{target_port}/`, HTTP Datagrams с Context ID 0 и DATAGRAM capsules, когда прокси не согласовал QUIC DATAGRAM. Из SagerNet `v1.15.0-alpha.16` взяты формирование пути и обработка датаграмм. Extended CONNECT и кодек капсул предоставляют уже закреплённые `sagernet/quic-go` и `sing-quic`. HTTP/3 выбран из-за публичного API потоков на обеих версиях Go. В HTTP/2 обёртка `x/net/http2` на Go 1.27 передаёт запрос в `net/http`, где публичный `ClientConn` отклоняет `:protocol`. Реализация 1.15 для этого случая использует `go:linkname`. [RFC 9298](https://www.rfc-editor.org/rfc/rfc9298) · [Формирование пути upstream](https://github.com/SagerNet/sing-box/blob/21ce047e1941eddc15f3bb99e77f99f3163a1f05/transport/http/connect_udp.go) · [Капсулы upstream](https://github.com/SagerNet/sing-box/blob/21ce047e1941eddc15f3bb99e77f99f3163a1f05/transport/http/capsule.go) · [HTTP/2 в Go 1.27](https://github.com/SagerNet/sing-box/blob/21ce047e1941eddc15f3bb99e77f99f3163a1f05/transport/http/client_h2_wrap.go)
+
+К релизному набору тегов сборки добавьте `with_connectudp`. Сборка без тега отклоняет конфигурацию этого outbound с подсказкой о теге. Пример для операторского прокси с собственным УЦ:
+
+```json
+{
+  "type": "connect-udp",
+  "tag": "udp-proxy",
+  "server": "192.0.2.10",
+  "server_port": 443,
+  "username": "operator-user",
+  "password": "replace-me",
+  "tls": {
+    "enabled": true,
+    "server_name": "proxy.example.net",
+    "certificate_path": "/etc/sing-box/proxy-ca.pem"
+  }
+}
+```
+
+TLS 1.3 проверяет цепочку и имя. `tls.server_name` задаёт имя сертификата и HTTP authority. Если это поле опущено, используется `server`. Для частного УЦ укажите PEM в `certificate` или `certificate_path`. Прокси получает `Proxy-Authorization: Basic …`. Штатный dialer применяет `detour` и остальные параметры подключения ядра. Для имени прокси обязателен явный `domain_resolver`. Домен UDP-назначения передаётся прокси в URI. При использовании этого DNS-пути сохраняйте доменное назначение в правилах маршрутизации.
+
+Одна UDP-ассоциация обслуживает один адрес назначения и открывает собственное QUIC-соединение. Закрытие outbound и смена интерфейса отменяют открытие и разрывают текущие ассоциации. Размер нативной датаграммы ограничен PMTU QUIC, а срок записи для неё недоступен в текущем QUIC API. Поддерживается стандартный шаблон URI и только HTTP/3.
+
+Проверка на loopback с Go 1.26.11 покрыла UDP в обоих режимах, пустую датаграмму, IPv6 в URI, Basic и отказ 407, неверное имя и недоверенный сертификат, а также reset во время запроса и после открытия. В отдельном пространстве имён CLI передал UDP через независимый сервер `masque-go v0.6.0`. Прокси разрешил тестовое имя назначения через локальное соответствие, а ядро разрешило имя прокси через `hosts`. Захват на портах 53 и 853 был пуст. Проверка конфигурации прошла с тегом и завершилась ожидаемой ошибкой в релизном бинарнике без тега. Измерений на реальной линии нет. [Тесты](../../protocol/connectudp/outbound_test.go) · [Сервер masque-go](https://github.com/quic-go/masque-go/tree/c1cf0e4dd6439aea94d5491b27439a4736f00246)
+
+**CONNECT-IP (RFC 9484).** Перенос охватывает 14 файлов в `protocol/masque`, `transport/masque` и `transport/device`, а также общий HTTP-транспорт и интеграцию с маршрутизатором. Upstream endpoint управляет назначенными IP-адресами и маршрутами, проверяет маршруты и TTL/Hop Limit, обрабатывает ICMP/PMTU и подключает `transport/device` к TUN, системному стеку и NAT. В 1.14.x этого слоя `transport/device` нет, а upstream MASQUE использует более новые `sing-tun` и QUIC. Перенос только HTTP-сессии оставит непокрытыми фильтрацию пакетов, обратный путь и обновление адресов и маршрутов. Полноценный endpoint целесообразно принимать вместе с upstream 1.15 и проверять на поддерживаемых TUN-платформах. [RFC 9484](https://www.rfc-editor.org/rfc/rfc9484) · [Endpoint upstream](https://github.com/SagerNet/sing-box/tree/21ce047e1941eddc15f3bb99e77f99f3163a1f05/protocol/masque) · [Слой устройства](https://github.com/SagerNet/sing-box/tree/21ce047e1941eddc15f3bb99e77f99f3163a1f05/transport/device) · [Пины upstream](https://github.com/SagerNet/sing-box/blob/21ce047e1941eddc15f3bb99e77f99f3163a1f05/go.mod)
+
 ## TrustTunnel
 
 **Решение от 27 ноября 2026 года.** В форк добавлены inbound и outbound `trusttunnel` за тегом `with_trusttunnel`. Тег включён в профили поставки `v1.14.5-vpnctl.1`. В пользовательской сборке без тега проверка конфигурации обоих направлений подсказывает, с каким тегом перекомпилировать ядро. Библиотека закреплена на `sing-trusttunnel v0.3.2` (`c480a82452e27684fc5d0aa320bf849ce98e1ff4`, GPL-3.0-or-later). Спецификация протокола распространяется на условиях Apache-2.0. [Go-библиотека](https://github.com/xchacha20-poly1305/sing-trusttunnel/tree/c480a82452e27684fc5d0aa320bf849ce98e1ff4) · [Реализация протокола](https://github.com/TrustTunnel/TrustTunnel) · [Сравнение с Hiddify](hiddify.md#815-trusttunnel)
