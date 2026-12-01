@@ -18,4 +18,5 @@ func registerVPNCTLOutbounds(registry *outbound.Registry) {
 	registerTrustTunnelOutbound(registry)
 	registerMieruOutbound(registry)
 	registerConnectUDPOutbound(registry)
+	registerSoar(registry)
 }

@@ -162,7 +162,7 @@ jobs:
           go-version: '1.26.11'
           cache: true
 
-      - name: Cross-build release and optional TURN configurations
+      - name: Cross-build release and optional TURN and Soar configurations
         env:
           CGO_ENABLED: "0"
           GOOS: ${{ matrix.goos }}
@@ -176,6 +176,8 @@ jobs:
             -o "$RUNNER_TEMP/sing-box" ./cmd/sing-box
           go build -trimpath -tags "$TAGS,with_turn" -ldflags '-s -w -checklinkname=0' \
             -o "$RUNNER_TEMP/sing-box-turn" ./cmd/sing-box
+          go build -trimpath -tags "$TAGS,with_soar" -ldflags '-s -w -checklinkname=0' \
+            -o "$RUNNER_TEMP/sing-box-soar" ./cmd/sing-box
           build_info=$(go version -m "$RUNNER_TEMP/sing-box")
           tags=$(sed -n 's/^[[:space:]]*build[[:space:]]*-tags=//p' <<< "$build_info")
           for feature in with_turnrelay with_trusttunnel with_mieru; do
@@ -185,7 +187,14 @@ jobs:
             echo 'Cronet found in the release binary metadata'
             exit 1
           fi
-          ls -l "$RUNNER_TEMP/sing-box" "$RUNNER_TEMP/sing-box-turn"
+          if grep -q 'github.com/getlantern/soar' <<< "$build_info"; then
+            echo 'Soar found in the release binary metadata'
+            exit 1
+          fi
+          soar_info=$(go version -m "$RUNNER_TEMP/sing-box-soar")
+          grep -Eq 'build[[:space:]]+-tags=.*\bwith_soar\b' <<< "$soar_info"
+          grep -q 'github.com/getlantern/soar' <<< "$soar_info"
+          ls -l "$RUNNER_TEMP/sing-box" "$RUNNER_TEMP/sing-box-turn" "$RUNNER_TEMP/sing-box-soar"
 
   vulnerabilities:
     name: Known vulnerabilities

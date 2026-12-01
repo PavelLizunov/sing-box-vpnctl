@@ -18,7 +18,11 @@ The optional `with_turn` tag adds [TURN over TLS](turn.md) for controlled relays
 
 The optional `with_connectudp` tag adds the [HTTP/3 CONNECT-UDP outbound](transports.md#connect-udp). It works independently of `with_quic`. Release profiles omit it.
 
+The optional `with_soar` tag adds the [Soar DNS tunnel outbound](soar.md). Release profiles omit it while the tunnel protocol is pre-release. Without the tag the `soar` outbound type stays registered as a stub and rejects its configuration with `soar is not included in this build, rebuild with -tags with_soar`.
+
 Desktop release profiles and both Android AARs include `with_turnrelay`. The tag enables [TurnRelay exit](turnrelay.md) with static TURN credentials, a pinned exit certificate, and two allocations by default. To build the Android AARs from this checkout, install the gomobile tools with `make lib_install` and run `go run -tags with_turnrelay ./cmd/internal/build_libbox -target android`. Omit `with_turnrelay` for a custom build that excludes the outbound.
+
+To include CONNECT-UDP and Soar in both Android AARs, run `go run -tags with_turnrelay,with_connectudp,with_soar ./cmd/internal/build_libbox -target android`. Each transport tag can also be selected independently.
 
 ## Building from source
 
