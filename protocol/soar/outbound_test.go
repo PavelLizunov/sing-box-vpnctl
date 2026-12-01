@@ -11,6 +11,8 @@ import (
 	"errors"
 	"io"
 	"net"
+	"os"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -20,6 +22,7 @@ import (
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/common/json/badoption"
 	M "github.com/sagernet/sing/common/metadata"
+	N "github.com/sagernet/sing/common/network"
 
 	"github.com/stretchr/testify/require"
 )
@@ -196,8 +199,10 @@ func TestSoarExchangesDataThroughExplicitResolver(t *testing.T) {
 	require.True(t, peer.IP.IsLoopback(), "resolver saw a client outside loopback: %v", peer)
 
 	outbound.access.Lock()
-	client := outbound.client
+	generation := outbound.generation
 	outbound.access.Unlock()
+	require.NotNil(t, generation)
+	client := generation.client
 	require.NotNil(t, client)
 	stats := client.PathStats()
 	require.Len(t, stats, 1, "the client opened a path the configuration did not name")
@@ -330,6 +335,192 @@ func TestSoarLifecycle(t *testing.T) {
 	_, err = outbound.DialContext(ctx, "tcp", M.ParseSocksaddr(echoAddress))
 	require.Error(t, err)
 	require.NoError(t, outbound.Close())
+}
+
+type blockedPacketDialer struct {
+	N.Dialer
+	started chan context.Context
+	release chan struct{}
+	closed  chan struct{}
+	calls   atomic.Int32
+}
+
+func blockFirstPacketListen(t *testing.T, outbound *Outbound) (*blockedPacketDialer, func()) {
+	t.Helper()
+	dialer := &blockedPacketDialer{
+		Dialer:  outbound.dialer,
+		started: make(chan context.Context, 1),
+		release: make(chan struct{}),
+		closed:  make(chan struct{}),
+	}
+	outbound.dialer = dialer
+	release := sync.OnceFunc(func() { close(dialer.release) })
+	t.Cleanup(release)
+	return dialer, release
+}
+
+func (d *blockedPacketDialer) ListenPacket(ctx context.Context, destination M.Socksaddr) (net.PacketConn, error) {
+	if d.calls.Add(1) != 1 {
+		return d.Dialer.ListenPacket(ctx, destination)
+	}
+	d.started <- ctx
+	<-d.release
+	// Model a detour that returns a successfully opened socket after cancellation.
+	conn, err := d.Dialer.ListenPacket(context.WithoutCancel(ctx), destination)
+	if err != nil {
+		return nil, err
+	}
+	return &trackedPacketConn{PacketConn: conn, closed: sync.OnceFunc(func() { close(d.closed) })}, nil
+}
+
+type trackedPacketConn struct {
+	net.PacketConn
+	closed func()
+}
+
+func (c *trackedPacketConn) Close() error {
+	err := c.PacketConn.Close()
+	c.closed()
+	return err
+}
+
+type waitingContext struct {
+	context.Context
+	onWait func()
+}
+
+func (c waitingContext) Done() <-chan struct{} {
+	c.onWait()
+	return c.Context.Done()
+}
+
+type dialResult struct {
+	conn net.Conn
+	err  error
+}
+
+func startTestDial(outbound *Outbound, ctx context.Context, address string) <-chan dialResult {
+	done := make(chan dialResult, 1)
+	go func() {
+		conn, err := outbound.DialContext(ctx, "tcp", M.ParseSocksaddr(address))
+		done <- dialResult{conn: conn, err: err}
+	}()
+	return done
+}
+
+func waitForSoarTest[T any](t *testing.T, event <-chan T) T {
+	t.Helper()
+	select {
+	case value := <-event:
+		return value
+	case <-time.After(10 * time.Second):
+		t.Fatal("timed out waiting for Soar lifecycle event")
+		var zero T
+		return zero
+	}
+}
+
+func TestSoarConcurrentStartupCallerCancellation(t *testing.T) {
+	serverAddress, publicKey := newTestServer(t, testZone)
+	resolver := newTestResolver(t, serverAddress)
+	echoAddress, _ := newTestEcho(t)
+	outbound := newTestOutbound(t, soarOptions(t, resolver.address(), publicKey, testZone))
+	dialer, release := blockFirstPacketListen(t, outbound)
+
+	impatient, cancelImpatient := context.WithCancel(t.Context())
+	defer cancelImpatient()
+	first := startTestDial(outbound, impatient, echoAddress)
+	listenCtx := waitForSoarTest(t, dialer.started)
+
+	patient, cancelPatient := context.WithCancel(t.Context())
+	defer cancelPatient()
+	waiting := make(chan struct{})
+	second := startTestDial(outbound, waitingContext{patient, sync.OnceFunc(func() { close(waiting) })}, echoAddress)
+	waitForSoarTest(t, waiting)
+
+	cancelImpatient()
+	result := waitForSoarTest(t, first)
+	require.ErrorIs(t, result.err, context.Canceled)
+	require.Nil(t, result.conn)
+	require.NoError(t, listenCtx.Err())
+	release()
+
+	result = waitForSoarTest(t, second)
+	require.NoError(t, result.err)
+	conn := result.conn
+	defer conn.Close()
+	cancelPatient()
+	require.NoError(t, listenCtx.Err())
+	require.NoError(t, conn.SetDeadline(time.Now().Add(10*time.Second)))
+	payload := []byte("retained stream")
+	_, err := conn.Write(payload)
+	require.NoError(t, err)
+	echo := make([]byte, len(payload))
+	_, err = io.ReadFull(conn, echo)
+	require.NoError(t, err)
+	require.Equal(t, payload, echo)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	other, err := outbound.DialContext(ctx, "tcp", M.ParseSocksaddr(echoAddress))
+	require.NoError(t, err)
+	require.NoError(t, other.Close())
+	require.Equal(t, int32(1), dialer.calls.Load())
+}
+
+func TestSoarResetDuringStartup(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		stop        func(*Outbound, *testing.T)
+		dialErr     error
+		nextErr     error
+		listenCalls int32
+	}{
+		{
+			name:        "close",
+			stop:        func(o *Outbound, t *testing.T) { require.NoError(t, o.Close()) },
+			dialErr:     os.ErrClosed,
+			nextErr:     os.ErrClosed,
+			listenCalls: 1,
+		},
+		{
+			name:        "interface update",
+			stop:        func(o *Outbound, t *testing.T) { o.InterfaceUpdated(t.Context()) },
+			dialErr:     context.Canceled,
+			listenCalls: 2,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			publicKey, _, err := ed25519.GenerateKey(rand.Reader)
+			require.NoError(t, err)
+			outbound := newTestOutbound(t, soarOptions(t, "127.0.0.1:53", publicKey, testZone))
+			dialer, release := blockFirstPacketListen(t, outbound)
+			const destination = "127.0.0.1:80"
+			first := startTestDial(outbound, t.Context(), destination)
+			listenCtx := waitForSoarTest(t, dialer.started)
+
+			test.stop(outbound, t)
+			require.ErrorIs(t, listenCtx.Err(), context.Canceled)
+			result := waitForSoarTest(t, first)
+			require.ErrorIs(t, result.err, test.dialErr)
+			require.Nil(t, result.conn)
+
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			replacement, err := outbound.tunnel(ctx)
+			require.ErrorIs(t, err, test.nextErr)
+			if test.nextErr == nil {
+				require.NotNil(t, replacement)
+			}
+
+			release()
+			waitForSoarTest(t, dialer.closed)
+			retained, err := outbound.tunnel(ctx)
+			require.ErrorIs(t, err, test.nextErr)
+			require.True(t, retained == replacement, "late socket changed the current generation")
+			require.Equal(t, test.listenCalls, dialer.calls.Load())
+		})
+	}
 }
 
 func TestSoarRejectsInvalidOptions(t *testing.T) {

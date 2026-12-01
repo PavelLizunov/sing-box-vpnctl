@@ -34,10 +34,16 @@ type Outbound struct {
 	config soarlib.Config
 	logger log.ContextLogger
 
-	createAccess sync.Mutex
-	access       sync.Mutex
-	client       *soarlib.Client
-	closed       bool
+	access     sync.Mutex
+	generation *clientGeneration
+	closed     bool
+}
+
+type clientGeneration struct {
+	ctx    context.Context
+	cancel context.CancelCauseFunc
+	ready  chan struct{}
+	client *soarlib.Client // Set before ready closes.
 }
 
 func NewOutbound(ctx context.Context, _ adapter.Router, logger log.ContextLogger, tag string, options option.SoarOutboundOptions) (adapter.Outbound, error) {
@@ -93,7 +99,7 @@ func (o *Outbound) DialContext(ctx context.Context, network string, destination 
 	if !destination.IsValid() || len(address) > maxDestinationLength {
 		return nil, E.New("soar outbound: destination must be host:port in at most ", maxDestinationLength, " bytes")
 	}
-	client, err := o.tunnel()
+	client, err := o.tunnel(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -117,50 +123,92 @@ func (o *Outbound) Close() error {
 	return nil
 }
 
-func (o *Outbound) tunnel() (*soarlib.Client, error) {
-	o.access.Lock()
-	client, closed := o.client, o.closed
-	o.access.Unlock()
-	if closed {
-		return nil, os.ErrClosed
-	}
-	if client != nil {
-		return client, nil
-	}
-	o.createAccess.Lock()
-	defer o.createAccess.Unlock()
-	o.access.Lock()
-	client, closed = o.client, o.closed
-	o.access.Unlock()
-	if closed {
-		return nil, os.ErrClosed
-	}
-	if client != nil {
-		return client, nil
-	}
-	client, err := soarlib.NewClient(o.config)
-	if err != nil {
-		return nil, E.Cause(err, "start soar client")
+func (o *Outbound) tunnel(ctx context.Context) (*soarlib.Client, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	o.access.Lock()
 	if o.closed {
 		o.access.Unlock()
-		_ = client.Close()
 		return nil, os.ErrClosed
 	}
-	o.client = client
+	generation := o.generation
+	if generation == nil {
+		startCtx, cancel := context.WithCancelCause(context.Background())
+		generation = &clientGeneration{ctx: startCtx, cancel: cancel, ready: make(chan struct{})}
+		o.generation = generation
+		go o.startClient(generation)
+	}
+	o.access.Unlock()
+
+	select {
+	case <-ctx.Done():
+	case <-generation.ctx.Done():
+	case <-generation.ready:
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := context.Cause(generation.ctx); err != nil {
+		return nil, err
+	}
+	return generation.client, nil
+}
+
+func (o *Outbound) startClient(generation *clientGeneration) {
+	config := o.config
+	listenPacket := config.ListenPacket
+	ctx := generation.ctx
+	// NewClient passes context.Background to ListenPacket.
+	config.ListenPacket = func(_ context.Context, network string, address string) (net.PacketConn, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		conn, err := listenPacket(ctx, network, address)
+		if err != nil {
+			return nil, err
+		}
+		if err := ctx.Err(); err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
+		return conn, nil
+	}
+	client, err := soarlib.NewClient(config)
+	o.access.Lock()
+	if o.generation != generation {
+		o.access.Unlock()
+		if client != nil {
+			_ = client.Close()
+		}
+		return
+	}
+	if err != nil {
+		o.generation = nil
+		generation.cancel(E.Cause(err, "start soar client"))
+		o.access.Unlock()
+		return
+	}
+	generation.client = client
+	close(generation.ready)
 	o.access.Unlock()
 	o.logger.Debug("soar client started with ", len(o.config.Resolvers), " resolvers")
-	return client, nil
 }
 
 func (o *Outbound) reset(closeOutbound bool) {
 	o.access.Lock()
+	var cause error = context.Canceled
 	if closeOutbound {
 		o.closed = true
+		cause = os.ErrClosed
 	}
-	client := o.client
-	o.client = nil
+	generation := o.generation
+	o.generation = nil
+	var client *soarlib.Client
+	if generation != nil {
+		generation.cancel(cause)
+		client = generation.client
+	}
 	o.access.Unlock()
 	if client != nil {
 		_ = client.Close()
