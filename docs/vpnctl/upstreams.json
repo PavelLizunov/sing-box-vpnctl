@@ -58,7 +58,7 @@
     },
     {
       "repo": "shtorm-7/sing-box-extended",
-      "refs": {"HEAD": "d9442d14b19ddd02605bf3ee893a171947038e19"},
+      "refs": {"HEAD": "ec8956ae07d2c0103b19d56b02f0c798e802a68b"},
       "release": "v1.14.3-extended-2.7.3",
       "paths": ["include/*", "option/*", "protocol/*", "transport/*", "go.mod"]
     },
@@ -88,7 +88,7 @@
     },
     {
       "repo": "ghostlane-project/ghostlane",
-      "refs": {"HEAD": "6becdcdcec89632e3e2744ca8e7f4911265e5bec"},
+      "refs": {"HEAD": "8ba9366fbba2b3ded7a86f792bd2869b6b81c41d"},
       "release": "v1.0.472",
       "paths": ["cli/*", "sharedUI/*/SmartConnect.kt", "THIRD_PARTY_NOTICES.md"]
     },
