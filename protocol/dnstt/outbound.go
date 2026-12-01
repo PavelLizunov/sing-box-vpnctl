@@ -24,7 +24,10 @@ import (
 
 var _ adapter.InterfaceUpdateListener = (*Outbound)(nil)
 
-const Type = "dnstt"
+const (
+	Type                = "dnstt"
+	sessionSetupTimeout = 30 * time.Second
+)
 
 var wireConfig = turbotunnel.WireConfig{ClientIDSize: 8, Compat: true}
 
@@ -36,7 +39,7 @@ type Outbound struct {
 	outbound.Adapter
 	ctx       context.Context
 	dialer    N.Dialer
-	resolver  M.Socksaddr
+	resolvers []M.Socksaddr
 	domain    dns.Name
 	publicKey []byte
 	mtu       int
@@ -55,12 +58,19 @@ type sessionAttempt struct {
 }
 
 func NewOutbound(ctx context.Context, _ adapter.Router, _ log.ContextLogger, tag string, options option.DNSTTOutboundOptions) (adapter.Outbound, error) {
-	resolver := options.ServerOptions.Build()
+	resolver := resolverAddress(options.ServerOptions)
 	if !resolver.IsValid() {
 		return nil, E.New("missing DNSTT resolver server")
 	}
-	if resolver.Port == 0 {
-		resolver.Port = 53
+	resolvers := []M.Socksaddr{resolver}
+	remoteIsDomain := resolver.IsDomain()
+	for i, fallback := range options.FallbackResolvers {
+		resolver := resolverAddress(fallback)
+		if !resolver.IsValid() {
+			return nil, E.New("missing DNSTT fallback_resolvers[", i, "].server")
+		}
+		resolvers = append(resolvers, resolver)
+		remoteIsDomain = remoteIsDomain || resolver.IsDomain()
 	}
 	domain, err := dns.ParseName(options.Domain)
 	if err != nil {
@@ -77,7 +87,7 @@ func NewOutbound(ctx context.Context, _ adapter.Router, _ log.ContextLogger, tag
 	if err != nil {
 		return nil, E.Cause(err, "invalid DNSTT public_key")
 	}
-	resolverDialer, err := dialer.New(ctx, options.DialerOptions, resolver.IsDomain())
+	resolverDialer, err := dialer.New(ctx, options.DialerOptions, remoteIsDomain)
 	if err != nil {
 		return nil, err
 	}
@@ -85,21 +95,43 @@ func NewOutbound(ctx context.Context, _ adapter.Router, _ log.ContextLogger, tag
 		Adapter:   outbound.NewAdapterWithDialerOptions(Type, tag, []string{N.NetworkTCP}, options.DialerOptions),
 		ctx:       ctx,
 		dialer:    resolverDialer,
-		resolver:  resolver,
+		resolvers: resolvers,
 		domain:    domain,
 		publicKey: publicKey,
 		mtu:       mtu,
 	}, nil
 }
 
+func resolverAddress(options option.ServerOptions) M.Socksaddr {
+	resolver := options.Build()
+	if resolver.Port == 0 {
+		resolver.Port = 53
+	}
+	return resolver
+}
+
 func (o *Outbound) DialContext(ctx context.Context, network string, _ M.Socksaddr) (net.Conn, error) {
 	if N.NetworkName(network) != N.NetworkTCP {
 		return nil, E.New("DNSTT only supports TCP")
 	}
-	session, err := o.getSession(ctx)
-	if err != nil {
-		return nil, err
+	if len(o.resolvers) > 1 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, sessionSetupTimeout)
+		defer cancel()
 	}
+	for retry := false; ; retry = true {
+		session, err := o.getSession(ctx)
+		if err != nil {
+			return nil, err
+		}
+		stream, err := openStream(ctx, session)
+		if err == nil || retry || len(o.resolvers) == 1 || ctx.Err() != nil {
+			return stream, err
+		}
+	}
+}
+
+func openStream(ctx context.Context, session *smux.Session) (net.Conn, error) {
 	type result struct {
 		stream *smux.Stream
 		err    error
@@ -148,7 +180,7 @@ func (o *Outbound) getSession(ctx context.Context) (*smux.Session, error) {
 	}
 	attempt := o.pending
 	if attempt == nil {
-		setupCtx, cancel := context.WithTimeout(o.ctx, 30*time.Second)
+		setupCtx, cancel := context.WithTimeout(o.ctx, sessionSetupTimeout)
 		attempt = &sessionAttempt{done: make(chan struct{}), cancel: cancel}
 		o.pending = attempt
 		go o.startSession(setupCtx, attempt)
@@ -158,26 +190,30 @@ func (o *Outbound) getSession(ctx context.Context) (*smux.Session, error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-attempt.done:
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		return attempt.session, attempt.err
 	}
 }
 
 func (o *Outbound) startSession(ctx context.Context, attempt *sessionAttempt) {
 	defer attempt.cancel()
-	session, err := o.newSession(ctx)
+	session, err := o.connectSession(ctx)
 	o.access.Lock()
-	if o.pending != attempt {
-		o.access.Unlock()
-		if session != nil {
-			session.Close()
-		}
-		attempt.err = context.Canceled
-	} else {
+	if o.pending == attempt {
 		o.pending = nil
 		o.session = session
-		o.access.Unlock()
 		attempt.session, attempt.err = session, err
+		close(attempt.done)
+		o.access.Unlock()
+		return
 	}
+	o.access.Unlock()
+	if session != nil {
+		session.Close()
+	}
+	attempt.err = context.Canceled
 	close(attempt.done)
 }
 
@@ -197,10 +233,10 @@ func (o *Outbound) reset(closeOutbound bool) {
 	}
 	session, attempt := o.session, o.pending
 	o.session, o.pending = nil, nil
-	o.access.Unlock()
 	if attempt != nil {
 		attempt.cancel()
 	}
+	o.access.Unlock()
 	if session != nil {
 		session.Close()
 	}
