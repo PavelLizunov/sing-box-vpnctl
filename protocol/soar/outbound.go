@@ -73,12 +73,8 @@ func NewOutbound(ctx context.Context, _ adapter.Router, logger log.ContextLogger
 		SessionIdle: config.sessionIdle,
 		MaxStreams:  config.maxStreams,
 		Logger:      newLibraryLogger(logger),
-		ListenPacket: func(ctx context.Context, network string, address string) (net.PacketConn, error) {
-			conn, err := instance.dialer.ListenPacket(ctx, config.listenDestination)
-			if err != nil {
-				return nil, E.Cause(err, "open soar resolver socket")
-			}
-			return conn, nil
+		ListenPacket: func(ctx context.Context, _, _ string) (net.PacketConn, error) {
+			return listenResolverPackets(ctx, instance.dialer, config.resolvers, config.tcp)
 		},
 		DialTCP: func(ctx context.Context, network string, address string) (net.Conn, error) {
 			destination := M.ParseSocksaddr(address)

@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/sagernet/sing-box/option"
-	M "github.com/sagernet/sing/common/metadata"
 )
 
 const (
@@ -37,8 +36,6 @@ type tunnelConfig struct {
 	maxQName    int
 	sessionIdle time.Duration
 	maxStreams  int
-
-	listenDestination M.Socksaddr
 }
 
 func build(options option.SoarOutboundOptions) (tunnelConfig, error) {
@@ -80,20 +77,15 @@ func build(options option.SoarOutboundOptions) (tunnelConfig, error) {
 	if maxStreams < 0 || maxStreams > maxStreamsCap {
 		return tunnelConfig{}, errors.New("soar outbound: max_streams must be between 1 and " + strconv.Itoa(maxStreamsCap))
 	}
-	first, err := netip.ParseAddrPort(resolvers[0])
-	if err != nil {
-		return tunnelConfig{}, errors.New("soar outbound: resolver " + strconv.Quote(resolvers[0]) + " is not usable")
-	}
 	return tunnelConfig{
-		zone:              zone,
-		serverKey:         serverKey,
-		resolvers:         resolvers,
-		tcp:               tcp,
-		safeQName:         safeQName,
-		maxQName:          maxQName,
-		sessionIdle:       sessionIdle,
-		maxStreams:        maxStreams,
-		listenDestination: M.SocksaddrFrom(first.Addr(), first.Port()),
+		zone:        zone,
+		serverKey:   serverKey,
+		resolvers:   resolvers,
+		tcp:         tcp,
+		safeQName:   safeQName,
+		maxQName:    maxQName,
+		sessionIdle: sessionIdle,
+		maxStreams:  maxStreams,
 	}, nil
 }
 
@@ -180,15 +172,17 @@ func parseResolver(value string) (netip.AddrPort, error) {
 		if address.Port() == 0 {
 			return netip.AddrPort{}, errors.New("soar outbound: resolver " + strconv.Quote(value) + " has port 0")
 		}
-		if address.Addr().IsUnspecified() {
+		addr := address.Addr().Unmap()
+		if addr.IsUnspecified() {
 			return netip.AddrPort{}, errors.New("soar outbound: resolver " + strconv.Quote(value) + " is an unspecified address")
 		}
-		return address, nil
+		return netip.AddrPortFrom(addr, address.Port()), nil
 	}
 	address, err := netip.ParseAddr(value)
 	if err != nil {
 		return netip.AddrPort{}, errors.New("soar outbound: resolver " + strconv.Quote(value) + " must be an IP literal, optionally with a port")
 	}
+	address = address.Unmap()
 	if address.IsUnspecified() {
 		return netip.AddrPort{}, errors.New("soar outbound: resolver " + strconv.Quote(value) + " is an unspecified address")
 	}
