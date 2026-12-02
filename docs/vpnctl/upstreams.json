@@ -3,20 +3,20 @@
   "repositories": [
     {
       "repo": "SagerNet/sing-box",
-      "refs": {"HEAD": "fb93a6f49d2357abd3290e518a477c944a2ff827", "stable": "593b9b2e6b566befd13c9bdcf343b528fd5cab06"},
-      "release": "v1.14.5",
+      "refs": {"HEAD": "21ce047e1941eddc15f3bb99e77f99f3163a1f05", "stable": "36c518d82febfc36a2ce65ab5557ab14948e9afa"},
+      "release": "v1.14.7",
       "issues": {"4534": "2026-09-15T06:43:09Z"},
       "paths": ["include/*", "option/*", "protocol/*", "transport/*", "adapter/*", "route/*", "dns/*", "go.mod"]
     },
     {
       "repo": "hiddify/hiddify-sing-box",
-      "refs": {"HEAD": "4891a0c68ef27353dfaab3a35832239e60176e7f", "main": "17127b0535dfcd2b35b732ed9cd0768518c78a54"},
+      "refs": {"HEAD": "b11238d229fec1044638129e5bfb6d21ee81a46c", "main": "17127b0535dfcd2b35b732ed9cd0768518c78a54"},
       "release": "v1.13.0.h5",
       "paths": ["h_*.go", "include/*", "option/*", "protocol/*", "transport/*", "adapter/*", "route/*", "dns/*", "go.mod"]
     },
     {
       "repo": "hiddify/hiddify-core",
-      "refs": {"HEAD": "4e5a9a357003d0a995360586702fd24c53042e3f"},
+      "refs": {"HEAD": "b5a0e200a2d7ce1b860b566d88139f898decb0b7"},
       "release": "v5.9.15",
       "paths": ["extension/*", "platform/*", "v2/*", "hiddify-sing-box", "ray2sing", "go.mod"]
     },
@@ -58,7 +58,7 @@
     },
     {
       "repo": "shtorm-7/sing-box-extended",
-      "refs": {"HEAD": "d9442d14b19ddd02605bf3ee893a171947038e19"},
+      "refs": {"HEAD": "ec8956ae07d2c0103b19d56b02f0c798e802a68b"},
       "release": "v1.14.3-extended-2.7.3",
       "paths": ["include/*", "option/*", "protocol/*", "transport/*", "go.mod"]
     },
@@ -82,13 +82,13 @@
     },
     {
       "repo": "ghostlane-project/olcrtc",
-      "refs": {"HEAD": "2a5153529b0496fe8b42929c56f8cb2e7d36c917"},
+      "refs": {"HEAD": "068c59528961193fa2fc476e7c19601337713236"},
       "release": "v0.15.1",
       "paths": ["pkg/olcrtc/*", "internal/engine/*", "internal/crypto/*", "go.mod"]
     },
     {
       "repo": "ghostlane-project/ghostlane",
-      "refs": {"HEAD": "6becdcdcec89632e3e2744ca8e7f4911265e5bec"},
+      "refs": {"HEAD": "8ba9366fbba2b3ded7a86f792bd2869b6b81c41d"},
       "release": "v1.0.472",
       "paths": ["cli/*", "sharedUI/*/SmartConnect.kt", "THIRD_PARTY_NOTICES.md"]
     },
@@ -100,9 +100,9 @@
     },
     {
       "repo": "getlantern/soar",
-      "refs": {"HEAD": "007179d4b40bd589d2b0240abffae33c43899839"},
-      "release": "v0.2.5",
-      "paths": ["*.go", "go.mod"]
+      "refs": {"HEAD": "8e947a7733796954418fbc0027d6f81ea8ec71fb", "v0.2.6": "2a113bf20907a305c6bfb4b0f49141a88a10b5ce"},
+      "release": "v0.2.6",
+      "paths": ["*.go", "cmd/soar-server/*", "data/*", "go.mod"]
     },
     {
       "repo": "masterking32/MasterDnsVPN",
@@ -124,13 +124,13 @@
     },
     {
       "repo": "getlantern/flashlight",
-      "refs": {"HEAD": "70d2707680a1e66d28bd59df412a75e51a4c9247"},
+      "refs": {"HEAD": "b0124e6474120ce96464b0d7c77ec8589d84c538"},
       "release": "v7.6.243",
       "paths": ["chained/*", "go.mod"]
     },
     {
       "repo": "SagerNet/sing-tun",
-      "refs": {"HEAD": "1a13df1ac21f721794985aab631a56cf96683fef"},
+      "refs": {"HEAD": "f1dd9d4d8bb9b62ab9134ba0d71b220c87af20c3"},
       "release": null,
       "paths": ["*.go", "go.mod"]
     },
@@ -142,7 +142,7 @@
     },
     {
       "repo": "enfein/mieru",
-      "refs": {"HEAD": "9812207bb8aefc3dd4dcc6a5ce268bf5e28b6c54"},
+      "refs": {"HEAD": "1504038739fb09f5fcd538e7387a512270ff59d1"},
       "release": "v3.40.0",
       "paths": ["*.go", "go.mod"]
     },
@@ -154,7 +154,7 @@
     },
     {
       "repo": "Psiphon-Labs/psiphon-tunnel-core",
-      "refs": {"HEAD": "9544cec63f8d7d1d5a8d284eebd2ebeb560df75f"},
+      "refs": {"HEAD": "7d4cf9f869a32e0bb1d320f0f39e509c98476021"},
       "release": "v2.0.43",
       "paths": ["psiphon/*", "go.mod"]
     },
@@ -220,7 +220,7 @@
     },
     {
       "repo": "XTLS/Xray-core",
-      "refs": {"HEAD": "4d0bfb4d0d543f9efa4efcc5301d715c5c6ec768"},
+      "refs": {"HEAD": "919d0ae8eb54b1f4728ce68bef629840b570bb6b"},
       "release": "v26.11.9",
       "paths": ["transport/internet/*", "proxy/*", "go.mod"]
     },

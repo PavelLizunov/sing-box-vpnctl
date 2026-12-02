@@ -14,6 +14,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,6 +28,7 @@ import (
 	"github.com/sagernet/sing-box/option"
 	sshout "github.com/sagernet/sing-box/protocol/ssh"
 	M "github.com/sagernet/sing/common/metadata"
+	N "github.com/sagernet/sing/common/network"
 	"github.com/sagernet/sing/service"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/ssh"
@@ -34,27 +37,37 @@ import (
 func TestOutboundValidation(t *testing.T) {
 	options := option.DNSTTOutboundOptions{
 		ServerOptions: option.ServerOptions{Server: "127.0.0.1"},
-		Domain:        "tunnel.example.net.",
-		PublicKey:     strings.Repeat("01", 32),
+		FallbackResolvers: []option.ServerOptions{
+			{Server: "127.0.0.2"},
+			{Server: "::1", ServerPort: 5353},
+		},
+		Domain:    "tunnel.example.net.",
+		PublicKey: strings.Repeat("01", 32),
 	}
 	logger := log.NewNOPFactory().Logger()
 	valid, err := NewOutbound(t.Context(), nil, logger, "dnstt", options)
 	require.NoError(t, err)
 	o := valid.(*Outbound)
 	t.Cleanup(func() { o.Close() })
-	require.Equal(t, uint16(53), o.resolver.Port)
+	require.Equal(t, []M.Socksaddr{
+		M.ParseSocksaddr("127.0.0.1:53"),
+		M.ParseSocksaddr("127.0.0.2:53"),
+		M.ParseSocksaddr("[::1]:5353"),
+	}, o.resolvers)
 	require.Equal(t, []string{"tcp"}, o.Network())
 	_, err = o.ListenPacket(t.Context(), M.Socksaddr{})
 	require.ErrorContains(t, err, "only supports TCP")
 	_, err = o.DialContext(t.Context(), "udp", M.Socksaddr{})
 	require.ErrorContains(t, err, "only supports TCP")
 
-	for _, field := range []string{"server", "domain", "public_key"} {
+	for _, field := range []string{"server", "fallback_resolvers[0].server", "domain", "public_key"} {
 		t.Run(field, func(t *testing.T) {
 			invalid := options
 			switch field {
 			case "server":
 				invalid.Server = ""
+			case "fallback_resolvers[0].server":
+				invalid.FallbackResolvers = []option.ServerOptions{{ServerPort: 53}}
 			case "domain":
 				invalid.Domain = "."
 			case "public_key":
@@ -67,10 +80,7 @@ func TestOutboundValidation(t *testing.T) {
 }
 
 func TestOriginalServerSSHDetour(t *testing.T) {
-	serverBinary := os.Getenv("DNSTT_SERVER")
-	if serverBinary == "" {
-		t.Skip("set DNSTT_SERVER to the original dnstt-server binary")
-	}
+	serverBinary := originalServerBinary(t)
 	payload := make([]byte, 64*1024)
 	_, err := rand.Read(payload)
 	require.NoError(t, err)
@@ -124,6 +134,178 @@ func TestOriginalServerSSHDetour(t *testing.T) {
 		require.Equal(t, http.StatusOK, response.StatusCode)
 		require.True(t, bytes.Equal(payload, data), "payload changed in transit")
 	}
+}
+
+func TestOriginalServerResolverFailover(t *testing.T) {
+	serverBinary := originalServerBinary(t)
+	const payload = "response from DNSTT backend"
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, payload)
+	}))
+	t.Cleanup(backend.Close)
+	port, publicKey := startOriginalServer(t, serverBinary, backend.Listener.Addr().String())
+	backup := M.ParseSocksaddrHostPort("127.0.0.1", port)
+
+	for _, test := range []struct {
+		name             string
+		primaryAvailable bool
+	}{
+		{name: "primary silent at startup"},
+		{name: "established path goes silent", primaryAvailable: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			primary, forwarding := startResolver(t, backup, test.primaryAvailable)
+			outside, err := net.ListenPacket("udp4", "127.0.0.1:0")
+			require.NoError(t, err)
+			t.Cleanup(func() { outside.Close() })
+			outsideAddress := M.SocksaddrFromNet(outside.LocalAddr())
+			created, err := NewOutbound(t.Context(), nil, log.NewNOPFactory().Logger(), "tunnel", option.DNSTTOutboundOptions{
+				ServerOptions:     option.ServerOptions{Server: primary.AddrString(), ServerPort: primary.Port},
+				FallbackResolvers: []option.ServerOptions{{Server: backup.AddrString(), ServerPort: backup.Port}},
+				Domain:            "tunnel.test",
+				PublicKey:         publicKey,
+			})
+			require.NoError(t, err)
+			tunnel := created.(*Outbound)
+			t.Cleanup(func() { tunnel.Close() })
+			dialer := &recordingDialer{Dialer: tunnel.dialer}
+			tunnel.dialer = dialer
+
+			client := &http.Client{
+				Timeout: 20 * time.Second,
+				Transport: &http.Transport{
+					DisableKeepAlives: true,
+					DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+						return tunnel.DialContext(ctx, network, outsideAddress)
+					},
+				},
+			}
+			request := func() error {
+				response, err := client.Get(backend.URL)
+				if err != nil {
+					return err
+				}
+				defer response.Body.Close()
+				data, err := io.ReadAll(response.Body)
+				if err != nil {
+					return err
+				}
+				if response.StatusCode != http.StatusOK || string(data) != payload {
+					return fmt.Errorf("unexpected response: %s %q", response.Status, data)
+				}
+				return nil
+			}
+
+			wantDials := []M.Socksaddr{primary}
+			if test.primaryAvailable {
+				require.NoError(t, request())
+				require.Equal(t, wantDials, dialer.destinations())
+				active, err := tunnel.getSession(t.Context())
+				require.NoError(t, err)
+				forwarding.Store(false)
+				select {
+				case <-active.CloseChan():
+				case <-time.After(35 * time.Second):
+					t.Fatal("DNSTT session stayed open after the resolver stopped answering")
+				}
+				wantDials = append(wantDials, primary)
+			} else {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				dialErr := make(chan error, 1)
+				go func() {
+					conn, err := tunnel.DialContext(ctx, "tcp", outsideAddress)
+					if conn != nil {
+						conn.Close()
+					}
+					dialErr <- err
+				}()
+				require.Eventually(t, func() bool {
+					return len(dialer.destinations()) > 0
+				}, 3*time.Second, 10*time.Millisecond)
+				cancel()
+				select {
+				case err := <-dialErr:
+					require.ErrorIs(t, err, context.Canceled)
+				case <-time.After(time.Second):
+					t.Fatal("DNSTT dial did not return after caller cancellation")
+				}
+				require.Equal(t, wantDials, dialer.destinations())
+			}
+			var requests sync.WaitGroup
+			results := make([]error, 3)
+			for i := range results {
+				requests.Go(func() { results[i] = request() })
+			}
+			requests.Wait()
+			for _, err := range results {
+				require.NoError(t, err)
+			}
+			require.Equal(t, append(wantDials, backup), dialer.destinations())
+			require.NoError(t, outside.SetReadDeadline(time.Now().Add(50*time.Millisecond)))
+			_, _, err = outside.ReadFrom(make([]byte, 1))
+			require.ErrorIs(t, err, os.ErrDeadlineExceeded)
+		})
+	}
+}
+
+type recordingDialer struct {
+	N.Dialer
+	mu    sync.Mutex
+	dials []M.Socksaddr
+}
+
+func (d *recordingDialer) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
+	d.mu.Lock()
+	d.dials = append(d.dials, destination)
+	d.mu.Unlock()
+	return d.Dialer.DialContext(ctx, network, destination)
+}
+
+func (d *recordingDialer) destinations() []M.Socksaddr {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]M.Socksaddr(nil), d.dials...)
+}
+
+func startResolver(t *testing.T, upstream M.Socksaddr, enabled bool) (M.Socksaddr, *atomic.Bool) {
+	t.Helper()
+	packetConn, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { packetConn.Close() })
+	var forwarding atomic.Bool
+	forwarding.Store(enabled)
+	client := &dns.Client{Timeout: 2 * time.Second}
+	started := make(chan struct{})
+	server := &dns.Server{
+		PacketConn:        packetConn,
+		NotifyStartedFunc: func() { close(started) },
+		Handler: dns.HandlerFunc(func(w dns.ResponseWriter, query *dns.Msg) {
+			if forwarding.Load() {
+				if response, _, err := client.Exchange(query, upstream.String()); err == nil {
+					w.WriteMsg(response)
+				}
+			}
+		}),
+	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- server.ActivateAndServe() }()
+	select {
+	case <-started:
+	case err := <-serveErr:
+		t.Fatalf("start loopback resolver: %v", err)
+	}
+	t.Cleanup(func() { server.Shutdown() })
+	return M.SocksaddrFromNet(packetConn.LocalAddr()), &forwarding
+}
+
+func originalServerBinary(t *testing.T) string {
+	t.Helper()
+	serverBinary := os.Getenv("DNSTT_SERVER")
+	if serverBinary == "" {
+		t.Skip("set DNSTT_SERVER to the original dnstt-server binary")
+	}
+	return serverBinary
 }
 
 func startOriginalServer(t *testing.T, binary, backend string) (uint16, string) {

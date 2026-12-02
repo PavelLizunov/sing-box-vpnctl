@@ -2,6 +2,7 @@ package dnstt
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/net2share/vaydns/client"
@@ -16,30 +17,60 @@ import (
 	"github.com/xtaci/smux"
 )
 
-func (o *Outbound) newSession(ctx context.Context) (_ *smux.Session, err error) {
-	conn, err := o.dialer.DialContext(ctx, N.NetworkUDP, o.resolver)
+const resolverSetupTimeout = 5 * time.Second
+
+func (o *Outbound) connectSession(ctx context.Context) (*smux.Session, error) {
+	if len(o.resolvers) == 1 {
+		return o.newSession(ctx, o.resolvers[0])
+	}
+	timeout := min(resolverSetupTimeout, sessionSetupTimeout/time.Duration(len(o.resolvers)))
+	var errors []error
+	for _, resolver := range o.resolvers {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		resolverCtx, cancel := context.WithTimeout(ctx, timeout)
+		session, err := o.newSession(resolverCtx, resolver)
+		cancel()
+		if err == nil {
+			return session, nil
+		}
+		errors = append(errors, E.Cause(err, "DNSTT resolver ", resolver))
+	}
+	return nil, E.Errors(errors...)
+}
+
+func (o *Outbound) newSession(ctx context.Context, resolver M.Socksaddr) (_ *smux.Session, err error) {
+	conn, err := o.dialer.DialContext(ctx, N.NetworkUDP, resolver)
 	if err != nil {
 		return nil, E.Cause(err, "dial DNSTT resolver")
 	}
+	if err := ctx.Err(); err != nil {
+		conn.Close()
+		return nil, err
+	}
 	remote := M.SocksaddrFromNet(conn.RemoteAddr())
 	if !remote.IsValid() {
-		remote = o.resolver
+		remote = resolver
 	}
 	// Invariant: The DNS transport and KCP must use the same queue key by address identity.
 	packetAddr := remote.UDPAddr()
 	transport := bufio.NewUnbindPacketConnWithAddr(conn, remote)
 	packets := client.NewDNSPacketConn(transport, packetAddr, o.domain, nil, 253, 0, wireConfig, nil, dns.RRTypeTXT, 0, "")
+	closeTransport := sync.OnceFunc(func() {
+		packets.Close()
+		conn.Close()
+	})
 	go func() {
 		select {
 		case <-packets.Closed():
 		case <-packets.TransportErrors():
-			packets.Close()
 		}
-		conn.Close()
+		closeTransport()
 	}()
 	defer func() {
 		if err != nil {
-			packets.Close()
+			closeTransport()
 		}
 	}()
 	reliableConn, err := kcp.NewConn2(packetAddr, nil, 0, 0, packets)
@@ -68,6 +99,9 @@ func (o *Outbound) newSession(ctx context.Context) (_ *smux.Session, err error) 
 	config := smux.DefaultConfig()
 	config.Version = 2
 	config.KeepAliveTimeout = 2 * time.Minute
+	if len(o.resolvers) > 1 {
+		config.KeepAliveTimeout = 15 * time.Second
+	}
 	config.MaxStreamBuffer = 1024 * 1024
 	mux, err := smux.Client(secureConn, config)
 	if err != nil {
@@ -79,7 +113,7 @@ func (o *Outbound) newSession(ctx context.Context) (_ *smux.Session, err error) 
 		case <-packets.Closed():
 			mux.Close()
 		}
-		packets.Close()
+		closeTransport()
 	}()
 	return mux, nil
 }

@@ -74,6 +74,16 @@ jobs:
           go test -race -tags with_quic,with_trusttunnel,with_mieru -ldflags=-checklinkname=0 -count=1 -timeout=180s ./protocol/trusttunnel ./protocol/mieru ./include
           go test -ldflags=-checklinkname=0 -count=1 ./include
 
+      - name: Test opt-in HTTP/3 CONNECT-UDP
+        run: |
+          go test -race -count=1 -timeout=180s -ldflags=-checklinkname=0 -tags with_connectudp ./protocol/connectudp
+
+      - name: Test opt-in Soar DNS tunnel
+        run: |
+          go test -race -count=1 -timeout=300s -ldflags=-checklinkname=0 -tags with_soar ./protocol/soar/...
+          go test -race -count=1 -timeout=60s -ldflags=-checklinkname=0 -tags with_soar ./include -run '^TestSoar'
+          go test -count=1 -timeout=60s -ldflags=-checklinkname=0 ./include -run '^TestSoarOutboundAbsentByDefault$'
+
       - name: Compile sing-box with production tags
         run: |
           TAGS="$(sed -n 's/^  DEFAULT_TAGS: "\(.*\)"/\1/p' .github/workflows/release.yml)"
@@ -91,7 +101,7 @@ jobs:
           go version -m ./sing-box | grep -Eq "build[[:space:]]+-tags=.*\bwith_turnrelay\b"
           go version -m ./sing-box | grep -q "with_xhttp"
           go version -m ./sing-box | grep -q "with_v2ray_api"
-          for feature in with_trusttunnel with_mieru; do
+          for feature in with_trusttunnel with_mieru with_soar with_connectudp; do
             grep -qw "$feature" <<< "$(./sing-box version | sed -n 's/^Tags: //p')"
           done
 
@@ -158,3 +168,13 @@ jobs:
           fi
           printf '%s\n' "$output"
           grep -Fq 'naive outbound is not included in this build' <<< "$output"
+
+      - name: Check the shipped Soar and CONNECT-UDP outbounds
+        run: |
+          ./sing-box check -c stdin <<'EOF'
+          {"outbounds":[
+            {"type":"soar","tag":"soar-out","zone":"tunnel.test","server_public_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","resolvers":["127.0.0.1"]},
+            {"type":"connect-udp","tag":"udp-proxy","server":"127.0.0.1","server_port":443,"username":"user","password":"password","tls":{"enabled":true,"server_name":"proxy.example.net"}},
+            {"type":"direct","tag":"direct"}
+          ],"route":{"final":"direct"}}
+          EOF

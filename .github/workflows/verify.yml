@@ -56,6 +56,9 @@ jobs:
       - name: Run the whole suite as upstream does
         run: go test -count=1 -exec sudo -tags "$(cat release/DEFAULT_BUILD_TAGS_OTHERS)" -ldflags "$(cat release/LDFLAGS)" ./...
 
+      - name: Verify the optional transport stubs without their tags
+        run: go test -count=1 -ldflags=-checklinkname=0 ./include
+
       - name: Vet fork packages
         run: go vet -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2ray ./protocol/wireguard
 
@@ -178,13 +181,14 @@ jobs:
             -o "$RUNNER_TEMP/sing-box-turn" ./cmd/sing-box
           build_info=$(go version -m "$RUNNER_TEMP/sing-box")
           tags=$(sed -n 's/^[[:space:]]*build[[:space:]]*-tags=//p' <<< "$build_info")
-          for feature in with_turnrelay with_trusttunnel with_mieru; do
+          for feature in with_turnrelay with_trusttunnel with_mieru with_soar with_connectudp; do
             grep -qw "$feature" <<< "$tags"
           done
           if grep -Eq 'cronet-go|with_naive_outbound|with_purego' <<< "$build_info"; then
             echo 'Cronet found in the release binary metadata'
             exit 1
           fi
+          grep -q 'github.com/getlantern/soar' <<< "$build_info"
           ls -l "$RUNNER_TEMP/sing-box" "$RUNNER_TEMP/sing-box-turn"
 
   vulnerabilities:
@@ -249,7 +253,7 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
-          go run -tags with_turnrelay ./cmd/internal/build_libbox -target android
+          go run -tags with_turnrelay,with_soar,with_connectudp ./cmd/internal/build_libbox -target android
           ls -l libbox*.aar
           sha256sum libbox*.aar
 

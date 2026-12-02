@@ -16,7 +16,7 @@ for aar in "$@"; do
         unzip -p "$aar" "jni/$abi/libbox.so" > "$binary"
         build_info=$(go version -m "$binary")
         tags=$(sed -n 's/^[[:space:]]*build[[:space:]]*-tags=//p' <<< "$build_info")
-        for feature in with_turnrelay with_trusttunnel with_mieru; do
+        for feature in with_turnrelay with_trusttunnel with_mieru with_soar with_connectudp; do
             if ! grep -qw "$feature" <<< "$tags"; then
                 echo "$aar ($abi) is missing $feature" >&2
                 exit 1

@@ -3,6 +3,7 @@ package option
 type DNSTTOutboundOptions struct {
 	DialerOptions
 	ServerOptions
-	Domain    string `json:"domain"`
-	PublicKey string `json:"public_key"`
+	FallbackResolvers []ServerOptions `json:"fallback_resolvers,omitempty"`
+	Domain            string          `json:"domain"`
+	PublicKey         string          `json:"public_key"`
 }
