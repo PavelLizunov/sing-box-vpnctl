@@ -29,6 +29,7 @@ README.ru.md
 docs/vpnctl/*
 include/connectudp*.go
 include/dnstt.go
+include/dnstt_present_test.go
 include/mieru*.go
 include/soar*.go
 include/turn.go

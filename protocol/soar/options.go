@@ -49,6 +49,7 @@ func build(options option.SoarOutboundOptions) (tunnelConfig, error) {
 	if maxQName > 0 && safeQName > maxQName {
 		return tunnelConfig{}, errors.New("soar outbound: safe_qname must not exceed max_qname")
 	}
+	safeQName, maxQName = effectiveQNameLimits(safeQName, maxQName)
 	zone, err := buildZone(options.Zone, safeQName)
 	if err != nil {
 		return tunnelConfig{}, err
@@ -104,14 +105,22 @@ func buildZone(value string, safeQName int) (string, error) {
 			return "", errors.New("soar outbound: zone labels must be 1 to " + strconv.Itoa(maxLabelLength) + " bytes")
 		}
 	}
-	nameLength := safeQName
-	if nameLength == 0 {
-		nameLength = defaultSafeQName
-	}
-	if capacity := zonePayloadCapacity(len(zone), nameLength); capacity < helloPayload {
-		return "", errors.New("soar outbound: zone is too long to carry the handshake in a " + strconv.Itoa(nameLength) + "-character query name; shorten the zone or raise safe_qname")
+	if capacity := zonePayloadCapacity(len(zone), safeQName); capacity < helloPayload {
+		return "", errors.New("soar outbound: zone is too long to carry the handshake in a " + strconv.Itoa(safeQName) + "-character query name; shorten the zone or raise safe_qname and max_qname")
 	}
 	return strings.ToLower(zone), nil
+}
+
+// Quirk: the library defaults SafeQName to 101 and MaxQName to 253, clamps MaxQName to 253 and then SafeQName to MaxQName.
+func effectiveQNameLimits(safeQName int, maxQName int) (int, int) {
+	if safeQName == 0 {
+		safeQName = defaultSafeQName
+	}
+	if maxQName == 0 {
+		maxQName = maxNameLength
+	}
+	maxQName = min(maxQName, maxNameLength)
+	return min(safeQName, maxQName), maxQName
 }
 
 // Protocol: this is the query-name capacity formula fixed by section 3.1 of the Soar specification.

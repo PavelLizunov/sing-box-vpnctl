@@ -537,11 +537,15 @@ func TestSoarRejectsInvalidOptions(t *testing.T) {
 		mutate  func(*option.SoarOutboundOptions)
 		message string
 	}{
-		"missing zone":        {func(o *option.SoarOutboundOptions) { o.Zone = "" }, "missing zone"},
-		"non ascii zone":      {func(o *option.SoarOutboundOptions) { o.Zone = "tunn\u00e9l.test" }, "printable ASCII"},
-		"empty zone label":    {func(o *option.SoarOutboundOptions) { o.Zone = "tunnel..test" }, "zone labels"},
-		"long zone label":     {func(o *option.SoarOutboundOptions) { o.Zone = repeat("a", 64) + ".test" }, "zone labels"},
-		"zone too long":       {func(o *option.SoarOutboundOptions) { o.Zone = repeat("abcdefghij.", 6) + "test" }, "too long to carry the handshake"},
+		"missing zone":     {func(o *option.SoarOutboundOptions) { o.Zone = "" }, "missing zone"},
+		"non ascii zone":   {func(o *option.SoarOutboundOptions) { o.Zone = "tunn\u00e9l.test" }, "printable ASCII"},
+		"empty zone label": {func(o *option.SoarOutboundOptions) { o.Zone = "tunnel..test" }, "zone labels"},
+		"long zone label":  {func(o *option.SoarOutboundOptions) { o.Zone = repeat("a", 64) + ".test" }, "zone labels"},
+		"zone too long":    {func(o *option.SoarOutboundOptions) { o.Zone = repeat("abcdefghij.", 6) + "test" }, "too long to carry the handshake"},
+		"zone long with short max": {func(o *option.SoarOutboundOptions) {
+			o.Zone = "aabbccddeeffgghhiij"
+			o.MaxQName = 60
+		}, "in a 60-character query name"},
 		"missing key":         {func(o *option.SoarOutboundOptions) { o.ServerPublicKey = "" }, "missing server_public_key"},
 		"not base64 key":      {func(o *option.SoarOutboundOptions) { o.ServerPublicKey = "not base64!" }, "standard base64"},
 		"short key":           {func(o *option.SoarOutboundOptions) { o.ServerPublicKey = "AAAA" }, "32-byte Ed25519 public key"},
@@ -581,9 +585,43 @@ func TestSoarAcceptsDefaults(t *testing.T) {
 	require.Equal(t, []string{"127.0.0.1:53", "[::1]:53"}, outbound.config.Resolvers)
 	require.Equal(t, "tunnel.test", outbound.config.Zone)
 	require.Equal(t, "auto", outbound.config.TCP)
+	require.Equal(t, defaultSafeQName, outbound.config.SafeQName)
+	require.Equal(t, maxNameLength, outbound.config.MaxQName)
 	require.False(t, outbound.config.Discovery.Enabled)
 	require.Nil(t, outbound.config.Discovery.Cache)
 	require.NotNil(t, outbound.config.ListenPacket)
+}
+
+func TestSoarNormalizesQNameLimits(t *testing.T) {
+	publicKey, _, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	for name, testCase := range map[string]struct {
+		safeQName int
+		maxQName  int
+		zone      string
+		wantSafe  int
+		wantMax   int
+	}{
+		"defaults":            {zone: testZone, wantSafe: 101, wantMax: 253},
+		"explicit below max":  {safeQName: 120, maxQName: 200, zone: testZone, wantSafe: 120, wantMax: 200},
+		"max caps long safe":  {safeQName: 300, zone: testZone, wantSafe: 253, wantMax: 253},
+		"max caps short zone": {maxQName: 60, zone: "t.io", wantSafe: 60, wantMax: 60},
+	} {
+		t.Run(name, func(t *testing.T) {
+			created, err := NewOutbound(context.Background(), nil, log.NewNOPFactory().Logger(), "soar-out", option.SoarOutboundOptions{
+				Zone:            testCase.zone,
+				ServerPublicKey: base64.StdEncoding.EncodeToString(publicKey),
+				Resolvers:       []string{"127.0.0.1:53"},
+				SafeQName:       testCase.safeQName,
+				MaxQName:        testCase.maxQName,
+			})
+			require.NoError(t, err)
+			outbound := created.(*Outbound)
+			t.Cleanup(func() { _ = outbound.Close() })
+			require.Equal(t, testCase.wantSafe, outbound.config.SafeQName)
+			require.Equal(t, testCase.wantMax, outbound.config.MaxQName)
+		})
+	}
 }
 
 func TestSoarLibraryLogsReachTheCoreLogger(t *testing.T) {

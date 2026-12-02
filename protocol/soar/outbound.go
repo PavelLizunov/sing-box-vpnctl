@@ -22,6 +22,7 @@ import (
 var (
 	_ adapter.Outbound                = (*Outbound)(nil)
 	_ adapter.InterfaceUpdateListener = (*Outbound)(nil)
+	_ adapter.Lifecycle               = (*Outbound)(nil)
 )
 
 func RegisterOutbound(registry *outbound.Registry) {
@@ -84,6 +85,13 @@ func NewOutbound(ctx context.Context, _ adapter.Router, logger log.ContextLogger
 		},
 	}
 	return instance, nil
+}
+
+func (o *Outbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
+	if stage == adapter.StartStateInitialize && scope != nil {
+		scope.Add(o.Close)
+	}
+	return nil
 }
 
 func (o *Outbound) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {

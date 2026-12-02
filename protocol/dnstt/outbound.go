@@ -22,7 +22,10 @@ import (
 	"github.com/xtaci/smux"
 )
 
-var _ adapter.InterfaceUpdateListener = (*Outbound)(nil)
+var (
+	_ adapter.InterfaceUpdateListener = (*Outbound)(nil)
+	_ adapter.Lifecycle               = (*Outbound)(nil)
+)
 
 const (
 	Type                = "dnstt"
@@ -108,6 +111,13 @@ func resolverAddress(options option.ServerOptions) M.Socksaddr {
 		resolver.Port = 53
 	}
 	return resolver
+}
+
+func (o *Outbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
+	if stage == adapter.StartStateInitialize && scope != nil {
+		scope.Add(o.Close)
+	}
+	return nil
 }
 
 func (o *Outbound) DialContext(ctx context.Context, network string, _ M.Socksaddr) (net.Conn, error) {
