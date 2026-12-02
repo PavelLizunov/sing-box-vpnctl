@@ -9,6 +9,8 @@ Release binaries include the following fork features:
 - `with_v2ray_api`: the V2Ray stats API.
 - `with_trusttunnel`: TrustTunnel inbound and outbound.
 - `with_mieru`: Mieru inbound and outbound.
+- `with_soar`: the [Soar DNS tunnel outbound](soar.md).
+- `with_connectudp`: the [HTTP/3 CONNECT-UDP outbound](transports.md#connect-udp).
 
 The exact list is `DEFAULT_TAGS` in `.github/workflows/release.yml`. Both Android AARs also include TrustTunnel and Mieru.
 
@@ -16,13 +18,11 @@ Desktop release binaries and both Android AARs exclude the NaiveProxy outbound a
 
 The optional `with_turn` tag adds [TURN over TLS](turn.md) for controlled relays. Release profiles omit it.
 
-The optional `with_connectudp` tag adds the [HTTP/3 CONNECT-UDP outbound](transports.md#connect-udp). It works independently of `with_quic`. Release profiles omit it.
+The optional `with_connectudp` tag adds the [HTTP/3 CONNECT-UDP outbound](transports.md#connect-udp). It works independently of `with_quic`. It is part of the release profiles from `v1.14.7-vpnctl.1`; without the tag the `connect-udp` outbound type stays registered as a stub and rejects its configuration with `connect-udp is not included in this build, rebuild with -tags with_connectudp`.
 
-The optional `with_soar` tag adds the [Soar DNS tunnel outbound](soar.md). Release profiles omit it while the tunnel protocol is pre-release. Without the tag the `soar` outbound type stays registered as a stub and rejects its configuration with `soar is not included in this build, rebuild with -tags with_soar`.
+The optional `with_soar` tag adds the [Soar DNS tunnel outbound](soar.md). It is part of the release profiles from `v1.14.7-vpnctl.1`. Without the tag the `soar` outbound type stays registered as a stub and rejects its configuration with `soar is not included in this build, rebuild with -tags with_soar`; the `github.com/getlantern/soar` module is then absent from the binary.
 
-Desktop release profiles and both Android AARs include `with_turnrelay`. The tag enables [TurnRelay exit](turnrelay.md) with static TURN credentials, a pinned exit certificate, and two allocations by default. To build the Android AARs from this checkout, install the gomobile tools with `make lib_install` and run `go run -tags with_turnrelay ./cmd/internal/build_libbox -target android`. Omit `with_turnrelay` for a custom build that excludes the outbound.
-
-To include CONNECT-UDP and Soar in both Android AARs, run `go run -tags with_turnrelay,with_connectudp,with_soar ./cmd/internal/build_libbox -target android`. Each transport tag can also be selected independently.
+Desktop release profiles and both Android AARs include `with_turnrelay`, `with_soar` and `with_connectudp`. The `with_turnrelay` tag enables [TurnRelay exit](turnrelay.md) with static TURN credentials, a pinned exit certificate, and two allocations by default. To build the shipped Android AARs from this checkout, install the gomobile tools with `make lib_install` and run `go run -tags with_turnrelay,with_soar,with_connectudp ./cmd/internal/build_libbox -target android`. Drop any of those tags for a custom build that excludes the corresponding outbound; `release/check_android_profile.sh` checks the shipped set in both AARs.
 
 ## Building from source
 

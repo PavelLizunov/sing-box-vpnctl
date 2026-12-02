@@ -114,8 +114,7 @@ func buildZone(value string, safeQName int) (string, error) {
 	return strings.ToLower(zone), nil
 }
 
-// Protocol: the capacity formula is the one the Soar specification fixes for a query name
-// (section 3.1); the client re-checks both limits when it starts.
+// Protocol: this is the query-name capacity formula fixed by section 3.1 of the Soar specification.
 func zonePayloadCapacity(zoneLength, nameLength int) int {
 	avail := min(nameLength, maxNameLength) - zoneLength - 1
 	chars := avail

@@ -365,7 +365,7 @@ func (d *blockedPacketDialer) ListenPacket(ctx context.Context, destination M.So
 	}
 	d.started <- ctx
 	<-d.release
-	// Model a detour that returns a successfully opened socket after cancellation.
+	// Quirk: model a detour that opens the socket anyway after cancellation.
 	conn, err := d.Dialer.ListenPacket(context.WithoutCancel(ctx), destination)
 	if err != nil {
 		return nil, err

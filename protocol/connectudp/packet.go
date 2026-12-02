@@ -31,8 +31,7 @@ var (
 	_ net.PacketConn = (*packetConn)(nil)
 )
 
-// The receive loops and Context ID handling follow transport/http/capsule.go
-// from SagerNet/sing-box v1.15.0-alpha.16, using the pinned quic-go capsule codec.
+// Protocol: the receive loops and Context ID handling follow transport/http/capsule.go in SagerNet/sing-box v1.15.0-alpha.16 with the pinned quic-go capsule codec.
 type packetConn struct {
 	raw         net.Conn
 	conn        *quic.Conn
@@ -164,7 +163,7 @@ func (c *packetConn) Write(b []byte) (int, error) {
 		c.writeMu.Lock()
 		defer c.writeMu.Unlock()
 		if err := http3.WriteCapsule(quicvarint.NewWriter(c.stream), datagramCapsule, datagram); err != nil {
-			// The stream may contain a partial capsule after a failed write.
+			// Invariant: a failed write may leave a partial capsule on the stream, so the connection is finished rather than reused.
 			c.finish(err)
 			return 0, err
 		}

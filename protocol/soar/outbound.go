@@ -64,8 +64,7 @@ func NewOutbound(ctx context.Context, _ adapter.Router, logger log.ContextLogger
 		Zone:      config.zone,
 		ServerKey: config.serverKey,
 		Resolvers: config.resolvers,
-		// Protocol: resolver discovery stays off, so the only resolver traffic is the explicitly
-		// configured list and no bundled or system resolver is ever probed.
+		// Protocol: discovery stays off, so only the configured resolvers are probed and no bundled or system resolver is used.
 		Discovery:   soarlib.Discovery{Enabled: false},
 		TCP:         config.tcp,
 		SafeQName:   config.safeQName,
@@ -155,7 +154,7 @@ func (o *Outbound) startClient(generation *clientGeneration) {
 	config := o.config
 	listenPacket := config.ListenPacket
 	ctx := generation.ctx
-	// NewClient passes context.Background to ListenPacket.
+	// Quirk: NewClient passes context.Background to ListenPacket, so this wrapper re-applies the generation context.
 	config.ListenPacket = func(_ context.Context, network string, address string) (net.PacketConn, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err

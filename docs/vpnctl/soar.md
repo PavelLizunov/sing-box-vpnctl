@@ -1,6 +1,6 @@
 # Soar
 
-**Решение от 1 декабря 2026 года.** В форк добавлен опциональный native outbound `soar` за тегом `with_soar`. Он работает на публичной Go-библиотеке [`github.com/getlantern/soar`](https://github.com/getlantern/soar) `v0.2.6` (`2a113bf20907a305c6bfb4b0f49141a88a10b5ce`, Apache-2.0) через её публичный API: `soar.NewClient`, `soar.Config`, `Client.DialContext`, `Client.Close`, `Client.Established`, `Client.PathStats`. Библиотека не форкается и не копируется в дерево; собственного inbound нет, потому что задача — клиентская сторона к своему авторитативному серверу. Тег не входит в профили поставки: протокол объявлен авторами pre-release без обещаний совместимости, поэтому транспорт включается только явной сборкой.
+**Решение от 1 декабря 2026 года.** В форк добавлен опциональный native outbound `soar` за тегом `with_soar`. Он работает на публичной Go-библиотеке [`github.com/getlantern/soar`](https://github.com/getlantern/soar) `v0.2.6` (`2a113bf20907a305c6bfb4b0f49141a88a10b5ce`, Apache-2.0) через её публичный API: `soar.NewClient`, `soar.Config`, `Client.DialContext`, `Client.Close`, `Client.Established`, `Client.PathStats`. Библиотека не форкается и не копируется в дерево; собственного inbound нет, потому что задача — клиентская сторона к своему авторитативному серверу. Тег входит в профили поставки с `v1.14.7-vpnctl.1` по решению владельца от 2 декабря 2026 года; пользовательская сборка может его опустить.
 
 Soar переносит TCP-потоки в DNS-запросах. Клиент кодирует пакеты в QNAME под зоной, делегированной своему авторитативному серверу, и получает данные в TXT или AAAA ответах рекурсивных резолверов. Рукопожатие — X25519 с подписью Ed25519 сервера, пакеты защищены ChaCha20-Poly1305 с укороченным тегом. Спецификация и векторы: [SPEC.md](https://github.com/getlantern/soar/blob/v0.2.6/SPEC.md) · [testdata/vectors.json](https://github.com/getlantern/soar/blob/v0.2.6/testdata/vectors.json).
 
@@ -112,7 +112,7 @@ CI выполняет этот шаг как отдельную задачу `Te
 
 ### Размер и уязвимости
 
-Обе stripped-сборки Linux/amd64 собраны Go 1.27.4 с `CGO_ENABLED=0`, тегами профиля поставки `DEFAULT_TAGS` из release workflow и флагами `-trimpath -buildvcs=false -ldflags="-s -w -checklinkname=0"`.
+Обе stripped-сборки Linux/amd64 собраны Go 1.27.4 с `CGO_ENABLED=0`, тегами профиля поставки `DEFAULT_TAGS` из release workflow и флагами `-trimpath -buildvcs=false -ldflags="-s -w -checklinkname=0"`. Замер выполнен до включения `with_soar` в профиль; с `v1.14.7-vpnctl.1` вторая строка ниже стала профилем поставки.
 
 | Сборка | Размер, байт | Прибавка |
 |---|---:|---:|

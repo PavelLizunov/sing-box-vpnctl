@@ -272,7 +272,7 @@ func readResponse(stream *http3.RequestStream) (*http.Response, error) {
 	return nil, fmt.Errorf("connect-udp: too many informational responses")
 }
 
-// Adapted from transport/http/connect_udp.go in SagerNet/sing-box v1.15.0-alpha.16.
+// Protocol: connectUDPURL follows transport/http/connect_udp.go in SagerNet/sing-box v1.15.0-alpha.16.
 func connectUDPURL(authority string, destination M.Socksaddr) *url.URL {
 	host := destination.AddrString()
 	port := "/" + strconv.Itoa(int(destination.Port)) + "/"

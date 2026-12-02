@@ -8,22 +8,22 @@
 - `with_connectudp` включает UDP outbound `connect-udp` через HTTP/3 Extended CONNECT (RFC 9298). CONNECT-IP (RFC 9484) ждёт подходящего стабильного релиза upstream. [Конфигурация CONNECT-UDP и решение по CONNECT-IP](#connect-udp)
 - `fallback_resolvers` доступно в штатной сборке DNSTT. Клиент сначала пробует основной UDP-резолвер, затем явно заданные резервные по порядку. Конфиги без этого поля сохраняют прежнее поведение с одним резолвером. [Руководство DNSTT](dnstt.md)
 
-Штатные профили поставки собираются без Soar и CONNECT-UDP. Для совместной сборки CLI добавьте оба тега к `DEFAULT_TAGS` релизного workflow. [Профили CLI и Android](build.md#build-tags) · [Релизный workflow](../../.github/workflows/release.yml)
+**Решение от 2 декабря 2026 года.** Оба тега включены в штатные профили поставки `v1.14.7-vpnctl.1`: Linux, Windows, macOS и обе Android AAR. Пользовательская сборка может опустить любой тег и получит заглушку с подсказкой о нём. [Профили CLI и Android](build.md#build-tags) · [Релизный workflow](../../.github/workflows/release.yml)
 
 ```bash
 TAGS="$(sed -n 's/^  DEFAULT_TAGS: "\([^"]*\)"$/\1/p' .github/workflows/release.yml)"
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false \
-  -tags "$TAGS,with_soar,with_connectudp" -ldflags '-s -w -checklinkname=0' \
+  -tags "$TAGS" -ldflags '-s -w -checklinkname=0' \
   -o sing-box ./cmd/sing-box
 ```
 
-В замере владельца все три stripped-бинарника Linux/amd64 собраны Go 1.26.11 с `CGO_ENABLED=0` и одинаковыми флагами компиляции и линковки. Единственная добавленная зависимость, `github.com/getlantern/soar v0.2.6`, линкуется в сборке с `with_soar`.
+В замере владельца на `ce2f2aea` все три stripped-бинарника Linux/amd64 собраны Go 1.26.11 с `CGO_ENABLED=0` и одинаковыми флагами компиляции и линковки. Единственная добавленная зависимость, `github.com/getlantern/soar v0.2.6`, линкуется в сборке с `with_soar`. Замер выполнен до включения тегов в профиль; нижняя строка таблицы и есть профиль `v1.14.7-vpnctl.1`.
 
 | Профиль | Размер, байт |
 |---|---:|
 | Форк на v1.14.5, штатные теги | 51 437 730 |
 | `ce2f2aea`, штатные теги | 51 511 458 |
-| `ce2f2aea`, штатные теги + `with_soar,with_connectudp` | 51 912 866 |
+| `ce2f2aea`, штатные теги + `with_soar,with_connectudp` (профиль `v1.14.7-vpnctl.1`) | 51 912 866 |
 
 В пяти повторах на изолированном loopback передавали по 512 КиБ TCP и 256 UDP-эхо по 1 КиБ. Медианы пикового RSS и CPU-времени процесса sing-box в одной opt-in сборке `ce2f2aea` составили 49 088 КиБ и 0,02 CPU-с напрямую, 58 680 КиБ и 0,16 CPU-с через Soar и CONNECT-UDP. У базы v1.14.5 напрямую — 49 584 КиБ и 0,01 CPU-с. Отдельный IPv6-only прогон с `::1` у клиентов, серверов и целей вернул 65 536 байт по TCP и три UDP-эхо.
 
@@ -94,7 +94,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false \
 
 **Решение от 1 декабря 2026 года.** UDP outbound `connect-udp` реализует RFC 9298 через HTTP/3 Extended CONNECT. Он использует стандартный путь `/.well-known/masque/udp/{target_host}/{target_port}/`, HTTP Datagrams с Context ID 0 и DATAGRAM capsules, когда прокси не согласовал QUIC DATAGRAM. Из SagerNet `v1.15.0-alpha.16` взяты формирование пути и обработка датаграмм. Extended CONNECT и кодек капсул предоставляют уже закреплённые `sagernet/quic-go` и `sing-quic`. HTTP/3 выбран из-за публичного API потоков на обеих версиях Go. В HTTP/2 обёртка `x/net/http2` на Go 1.27 передаёт запрос в `net/http`, где публичный `ClientConn` отклоняет `:protocol`. Реализация 1.15 для этого случая использует `go:linkname`. [RFC 9298](https://www.rfc-editor.org/rfc/rfc9298) · [Формирование пути upstream](https://github.com/SagerNet/sing-box/blob/21ce047e1941eddc15f3bb99e77f99f3163a1f05/transport/http/connect_udp.go) · [Капсулы upstream](https://github.com/SagerNet/sing-box/blob/21ce047e1941eddc15f3bb99e77f99f3163a1f05/transport/http/capsule.go) · [HTTP/2 в Go 1.27](https://github.com/SagerNet/sing-box/blob/21ce047e1941eddc15f3bb99e77f99f3163a1f05/transport/http/client_h2_wrap.go)
 
-К релизному набору тегов сборки добавьте `with_connectudp`. Сборка без тега отклоняет конфигурацию этого outbound с подсказкой о теге. Пример для операторского прокси с собственным УЦ:
+Тег `with_connectudp` входит в релизный набор с `v1.14.7-vpnctl.1`. Сборка без тега отклоняет конфигурацию этого outbound с подсказкой о теге. Пример для операторского прокси с собственным УЦ:
 
 ```json
 {
@@ -203,7 +203,7 @@ Loopback под `-race` подтвердил TCP echo и UDP echo через `_u
 
 ## Soar
 
-**Решение от 1 декабря 2026 года.** В форк добавлен outbound `soar` за тегом `with_soar`, без inbound. Закреплена неизменённая публичная библиотека [`getlantern/soar`](https://github.com/getlantern/soar) `v0.2.6` (`2a113bf20907a305c6bfb4b0f49141a88a10b5ce`, Apache-2.0). Адаптер использует только официальные типы и методы (`soar.NewClient`, `soar.Config`, `Client.DialContext`, `Client.Close`, `Client.Established`, `Client.PathStats`); копий и форков библиотеки в дереве нет, границы `[derived]` не расширяются. Проверены `SPEC.md` и `testdata/vectors.json` закреплённой ревизии, `cmd/soar-server` и серверная часть `server.go`; HEAD `8e947a77` отличался на три коммита только в `DEPLOY.md`, `README.md` и `deploy/`, Go-код не менялся. [Спецификация](https://github.com/getlantern/soar/blob/2a113bf20907a305c6bfb4b0f49141a88a10b5ce/SPEC.md) · [Лицензия](https://github.com/getlantern/soar/blob/2a113bf20907a305c6bfb4b0f49141a88a10b5ce/LICENSE) · [Инвентарь](upstreams.json)
+**Решение от 1 декабря 2026 года.** В форк добавлен outbound `soar` за тегом `with_soar`, без inbound. Тег включён в профили поставки `v1.14.7-vpnctl.1`. Закреплена неизменённая публичная библиотека [`getlantern/soar`](https://github.com/getlantern/soar) `v0.2.6` (`2a113bf20907a305c6bfb4b0f49141a88a10b5ce`, Apache-2.0). Адаптер использует только официальные типы и методы (`soar.NewClient`, `soar.Config`, `Client.DialContext`, `Client.Close`, `Client.Established`, `Client.PathStats`); копий и форков библиотеки в дереве нет, границы `[derived]` не расширяются. Проверены `SPEC.md` и `testdata/vectors.json` закреплённой ревизии, `cmd/soar-server` и серверная часть `server.go`; HEAD `8e947a77` отличался на три коммита только в `DEPLOY.md`, `README.md` и `deploy/`, Go-код не менялся. [Спецификация](https://github.com/getlantern/soar/blob/2a113bf20907a305c6bfb4b0f49141a88a10b5ce/SPEC.md) · [Лицензия](https://github.com/getlantern/soar/blob/2a113bf20907a305c6bfb4b0f49141a88a10b5ce/LICENSE) · [Инвентарь](upstreams.json)
 
 - Регистрация идёт через существующий хук форка: `registerVPNCTLOutbounds` в `include/dnstt.go` вызывает `registerSoar`. Файлы форка — `include/soar*.go`, `option/soar.go`, `protocol/soar/*`; без тега тип остаётся заглушкой. Бюджет хука `go.mod` поднят на одну строку требования, `go.sum` укладывается в прежний.
 - Один клиент, один набор путей и одна сессия на все соединения outbound. В `ce2f2aea` каждый уникальный адрес и порт резолвера получает отдельный UDP-сокет. При первом подключении общий dialer ядра открывает сокеты через `ListenPacket`. TCP-пути к резолверам открываются через `DialContext`. К этим подключениям применяются `detour`, `bind_interface`, `routing_mark` и `netns`. `Close` и `InterfaceUpdated` закрывают клиент и его сокеты. [Маршрутизация запросов туннеля](soar.md#конфигурация)
@@ -212,7 +212,7 @@ Loopback под `-race` подтвердил TCP echo и UDP echo через `_u
 - Проверка на синтетическом стенде без публичного DNS: свой авторитативный сервер `soar.Serve` со своим ключом и зоной, форвардящий резолвер и TCP-эхо на loopback. Под `-race` пройдены обмен, 64 КиБ в обе стороны, чужой ключ сервера, чужая зона, отказ назначения, закрытие и `InterfaceUpdated`, 19 вариантов некорректного конфига. Тесты без тега подтверждают заглушку, тесты с тегом — регистрацию и запуск в `box`.
 - В первоначальном замере Soar на Go 1.27.4 размер Linux/amd64 вырос с 50 839 712 до 51 159 200 байт (+319 488, +0,63%). На встроенные списки приходится 90 112 байт. `go version -m` показал одну дополнительную запись модуля, версии `x/crypto v0.59.0` и остальных пинов сохранились. `govulncheck@v1.10.0` в режимах исходников и binary сообщил `No vulnerabilities found.` [Условия первоначального замера](soar.md#размер-и-уязвимости)
 - Hiddify на `4891a0c6` имеет собственный адаптер на этой библиотеке, но с `resolvers: "auto"`, discovery, smart-pool с DoT/DoH, предварительным запросом `www.google.com` и форком `hiddify/soar` через `replace`. Из-за требования «только явные резолверы, без форка» этот путь не принят; сравнение и цена решения описаны в [руководстве Soar](soar.md#сравнение-с-hiddify).
-- Полевых измерений нет. Loopback подтверждает обмен, отказы и работу адаптера, но не доступность через реальный рекурсивный резолвер, не устойчивость к DPI, не скорость и не задержку. Для поставки нужен отдельный замер на целевой линии и решение по pre-release протоколу.
+- Полевых измерений нет. Loopback подтверждает обмен, отказы и работу адаптера, но не доступность через реальный рекурсивный резолвер, не устойчивость к DPI, не скорость и не задержку. Включение в поставку — решение владельца от 2 декабря 2026 года для `v1.14.7-vpnctl.1`; полевой замер на целевой линии по-прежнему не выполнен.
 
 ## Что взять из Hiddify
 

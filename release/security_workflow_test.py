@@ -34,7 +34,7 @@ class ReleaseSecurityTests(unittest.TestCase):
         for name, tags in profiles.items():
             with self.subTest(profile=name):
                 enabled = set(tags.split(","))
-                self.assertTrue({"with_trusttunnel", "with_mieru"} <= enabled)
+                self.assertTrue({"with_trusttunnel", "with_mieru", "with_soar", "with_connectudp"} <= enabled)
                 self.assertTrue({"with_naive_outbound", "with_purego"}.isdisjoint(enabled))
 
     def test_exact_revision_and_native_attestation(self):

@@ -90,8 +90,7 @@ func listenResolverPackets(ctx context.Context, dialer N.Dialer, resolvers []str
 			go c.readSocket(conn)
 		}
 	}
-	// Soar creates a PacketConn even in TCP-only mode. A bundle with no UDP sockets
-	// lets the library wait for TCP without opening a socket or ending its receive loop.
+	// Invariant: Soar always receives a PacketConn, so with no UDP sockets the bundle must keep the library waiting for TCP instead of ending its receive loop.
 	c.stop = context.AfterFunc(ctx, func() { _ = c.closeSockets() })
 	return c, nil
 }
@@ -137,7 +136,7 @@ func openResolverSockets(ctx context.Context, dialer N.Dialer, resolvers []strin
 }
 
 func (c *resolverPacketConn) readSocket(conn net.PacketConn) {
-	// Match the receive buffer used by Soar's UDP read loop.
+	// Quirk: 4096 matches the receive buffer of Soar's own UDP read loop.
 	buffer := make([]byte, 4096)
 	for {
 		n, from, err := conn.ReadFrom(buffer)
@@ -172,7 +171,7 @@ func (c *resolverPacketConn) WriteTo(p []byte, addr net.Addr) (int, error) {
 	}
 	var destination M.Socksaddr
 	if udpAddr, ok := addr.(*net.UDPAddr); ok {
-		// SocksaddrFromNet drops the IPv6 zone on a *net.UDPAddr.
+		// Quirk: SocksaddrFromNet drops the IPv6 zone on a *net.UDPAddr.
 		destination = M.SocksaddrFromNetIP(udpAddr.AddrPort()).Unwrap()
 	} else {
 		destination = M.SocksaddrFromNet(addr).Unwrap()
