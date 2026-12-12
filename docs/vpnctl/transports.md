@@ -10,6 +10,8 @@
 
 **Решение от 2 декабря 2026 года.** Оба тега включены в штатные профили поставки `v1.14.7-vpnctl.1`: Linux, Windows, macOS и обе Android AAR. Пользовательская сборка может опустить любой тег и получит заглушку с подсказкой о нём. [Профили CLI и Android](build.md#build-tags) · [Релизный workflow](../../.github/workflows/release.yml)
 
+Для Android доступен отдельный профиль подписок. В нём есть TurnRelay, Mieru, TrustTunnel, XHTTP, AmneziaWG и остальные штатные возможности сборщика Android. vpnctl не выдаёт Soar и CONNECT-UDP в таких подписках, поэтому профиль исключает эти outbounds. Для существующих конфигов JSON с `soar` или `connect-udp` нужны полные релизные AAR. Выбор профиля связан с совместимостью конфигураций и не зависит от сканирования Google. CI проверяет теги в `libbox.so` для API 24 и 21 на arm64. [Сборка и проверка профиля](build.md#opt-in-android-subscription-profile)
+
 ```bash
 TAGS="$(sed -n 's/^  DEFAULT_TAGS: "\([^"]*\)"$/\1/p' .github/workflows/release.yml)"
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false \
