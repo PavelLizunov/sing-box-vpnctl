@@ -152,7 +152,7 @@ func (o *Outbound) DialContext(ctx context.Context, network string, destination 
 		if err != nil {
 			return nil, E.Cause(err, "mieru: invalid destination")
 		}
-		return o.client.DialContext(ctx, destinationSpec)
+		return o.dialStream(ctx, destinationSpec)
 	case N.NetworkUDP:
 		o.logger.InfoContext(ctx, "mieru outbound UDP connection to ", destination)
 		packetConn, err := o.listenPacket(ctx, destination)
@@ -178,11 +178,28 @@ func (o *Outbound) listenPacket(ctx context.Context, destination M.Socksaddr) (n
 	if err != nil {
 		return nil, E.Cause(err, "mieru: invalid destination")
 	}
-	streamConn, err := o.client.DialContext(ctx, destinationSpec)
+	streamConn, err := o.dialStream(ctx, destinationSpec)
 	if err != nil {
 		return nil, err
 	}
 	return mierucommon.NewUDPAssociateWrapper(mierucommon.NewPacketOverStreamTunnel(streamConn)), nil
+}
+
+func (o *Outbound) dialStream(ctx context.Context, destination mierumodel.NetAddrSpec) (net.Conn, error) {
+	conn, err := o.client.DialContext(ctx, destination)
+	if err == nil {
+		err = o.checkRunning()
+	}
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		if conn != nil {
+			_ = conn.Close()
+		}
+		return nil, err
+	}
+	return conn, nil
 }
 
 func (o *Outbound) Close() error {
