@@ -21,6 +21,7 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Check the fork boundary
         run: |
@@ -178,3 +179,42 @@ jobs:
             {"type":"direct","tag":"direct"}
           ],"route":{"final":"direct"}}
           EOF
+
+      - name: Check for Android subscription build changes
+        id: android-profile
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$BASE_SHA" ]] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null &&
+             git diff --quiet "$BASE_SHA" HEAD -- \
+               .github/workflows/ci.yml .github/workflows/release.yml .gitmodules Makefile go.mod go.sum box.go \
+               cmd/internal/build_libbox/ cmd/internal/build_shared/ experimental/libbox/ include/ option/ \
+               protocol/ transport/ submodules/wireguard-go release/check_android_profile.sh \
+               release/security_workflow_test.py ':(exclude,glob)**/*_test.go'; then
+            exit 0
+          fi
+          echo 'build=true' >> "$GITHUB_OUTPUT"
+
+      - name: Setup OpenJDK 17 for Android
+        if: steps.android-profile.outputs.build == 'true'
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android NDK
+        if: steps.android-profile.outputs.build == 'true'
+        id: setup-ndk
+        uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779
+        with:
+          ndk-version: r28
+
+      - name: Build and verify both Android subscription AARs on arm64
+        if: steps.android-profile.outputs.build == 'true'
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          make lib_install
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          go run -tags with_turnrelay ./cmd/internal/build_libbox -target android -platform android/arm64
+          bash release/check_android_profile.sh --subscription --arm64-only libbox.aar libbox-legacy.aar
