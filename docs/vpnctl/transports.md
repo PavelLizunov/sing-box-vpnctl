@@ -1,5 +1,19 @@
 # Транспорты сетевого ядра
 
+## Переход на sing-box v1.14.10
+
+23 декабря 2026 года для выпуска выбрали [стабильный тег SagerNet v1.14.10](https://github.com/SagerNet/sing-box/commit/b6687472371b340a3eb800beeba34d899c5df659). Изменения затрагивают в том числе gRPC, WebSocket, DNS и TUN. Сохранили все транспорты предыдущего выпуска. Сборки CLI и Android используют Go 1.26.12 и тег `http2legacy`. В upstream удалены сервисы CCM и OCM. Приложениям с Java-обвязкой libbox нужно реализовать `PlatformInterface.underAppStore()`.
+
+Перед выпуском обновили зависимости до `github.com/go-chi/chi/v5 v5.5.0`, `github.com/pkg/sftp v1.13.13`, `github.com/pion/dtls/v3 v3.1.14` и `golang.org/x/net v0.64.0`. Для новой версии x/net требуется `golang.org/x/crypto v0.60.0`. Для совместимости с AmneziaWG продолжает действовать `replace` на локальный модуль WireGuard. Изменения внешнего wireguard-go автоматически в него не попадают.
+
+При сравнении реестров, тегов и зависимостей учли [ветку разработки](https://github.com/SagerNet/sing-box/commit/cc9605359138bf9ee3e35419292d3f47f40f065e) и отдельно [v1.15.0-beta.4](https://github.com/SagerNet/sing-box/commit/cabe4b2386ce26fac20e9309bc1e59d45e84170d). Пробная сборка 1.15 потребовала дополнительных изменений в Android. Новые протоколы пока не включаем. Для них нужны совместимый сервер и отдельное подтверждение работы на нужной сети.
+
+Сверили [ядро Hiddify](https://github.com/hiddify/hiddify-sing-box/tree/5a7894ca3148a27fc2eab43709dab7c6f13c63e8), [hiddify-core](https://github.com/hiddify/hiddify-core/tree/bb574df75ae6f703420e1748657eecc2e9fff9ce), [приложение](https://github.com/hiddify/hiddify-app/tree/51df8c8fff8b2fc1b7a7d40cf83c8da3a3cc66f5), [ray2sing](https://github.com/hiddify/ray2sing/tree/94ced56ca6fd03a008ef057fdc79233274599fc0) и [sing-tun](https://github.com/hiddify/sing-tun/tree/1a08cf97216caea2d0250b77349354f0705ccae7). Hiddify отдельно заменяет модули WireGuard, Tailscale и sing-trusttunnel. Эти замены в наш форк не переносим. По [списку проектов](upstreams.json) проверили версии и сопоставили изменения серверных реализаций. Обновления TurnRelay 1.1.0, Mieru 3.41.0 и sing-trusttunnel 0.3.3 оставили для отдельной проверки совместимости клиента с сервером.
+
+На одной домашней линии сравнили 1.14.7 и пробные сборки 1.14.10 и 1.15.0-beta.4. В трёх сериях у каждой версии прошли одни и те же 6, 4 и 6 из 24 маршрутов. Во всех сериях работали три входа VLESS gRPC и один VLESS WebSocket. Эти замеры относятся к конкретной сети и времени. Для мобильного оператора данных нет. Проверки совместимости на loopback подтверждают только обмен с тестовым сервером.
+
+В пробной сборке Linux amd64 на Go 1.26.11 отключение Soar и CONNECT-UDP сэкономило 401 408 байт. При этом старые конфигурации с этими транспортами перестали бы загружаться. Сохранили полный профиль и отдельную сборку с `with_turn` по запросу. На Go 1.26.12 обе сборки приняли действующую конфигурацию клиента, 12 пакетов прошли проверку с `-race`.
+
 ## Soar, CONNECT-UDP и резервные резолверы DNSTT на sing-box v1.14.7
 
 **Решение от 2 декабря 2026 года.** Совместная реализация проверена на `ce2f2aea` поверх стабильного SagerNet `v1.14.7` (`36c518d8`).
@@ -50,9 +64,9 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false \
 
 ## Что уже содержит ядро
 
-Граница форка — стабильный тег SagerNet `v1.14.7` (`36c518d8`). Ядро содержит AmneziaWG в endpoint WireGuard, XHTTP, DNSTT для потока через фиксированный TCP backend, привязку пользователя к Clash-соединениям и лимиты полосы. Профиль поставки с TrustTunnel и Mieru описан в [разделе о v1.14.5](#переход-на-sing-box-v1145). [База форка](../../release/FORK_UPSTREAM_BASE)
+Граница форка — стабильный тег SagerNet `v1.14.10` (`b6687472`). Ядро содержит AmneziaWG в endpoint WireGuard, XHTTP, DNSTT для потока через фиксированный TCP backend, привязку пользователя к Clash-соединениям и лимиты полосы. Профиль поставки с TrustTunnel и Mieru описан в [разделе о v1.14.5](#переход-на-sing-box-v1145). [База форка](../../release/FORK_UPSTREAM_BASE)
 
-Релиз собирает Go 1.26.11. Профиль десктопных бинарников хранится в `DEFAULT_TAGS` release workflow. Набор тегов Makefile отличается. Android собирает две AAR c gomobile и NDK. PR CI проверяет границу форка, embedded WireGuard, AWG, DNSTT, регрессии и конфиг. Verify расширяет проверки на системы и архитектуры, mobile и уязвимости. Релизный workflow выпускает контрольные суммы и attestations для точного тега. [Сборка](build.md) · [Граница форка](../../release/FORK_OWNED) · [CI](../../.github/workflows/ci.yml) · [Verify](../../.github/workflows/verify.yml) · [Release](../../.github/workflows/release.yml)
+Релиз собирается на Go 1.26.12. Профиль десктопных бинарников хранится в `DEFAULT_TAGS` release workflow. Набор тегов Makefile отличается. Android собирает две AAR c gomobile и NDK. PR CI проверяет границу форка, embedded WireGuard, AWG, DNSTT, регрессии и конфиг. Verify расширяет проверки на системы и архитектуры, mobile и уязвимости. Релизный workflow выпускает контрольные суммы и attestations для точного тега. [Сборка](build.md) · [Граница форка](../../release/FORK_OWNED) · [CI](../../.github/workflows/ci.yml) · [Verify](../../.github/workflows/verify.yml) · [Release](../../.github/workflows/release.yml)
 
 ## Переход на sing-box v1.14.7
 

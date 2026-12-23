@@ -4,7 +4,7 @@ set -euo pipefail
 abis=(arm64-v8a armeabi-v7a x86 x86_64)
 required=(with_turnrelay with_trusttunnel with_mieru with_awg with_xhttp
     with_gvisor with_quic with_wireguard with_utls with_clash_api with_v2ray_api
-    with_usbip with_openvpn with_openconnect with_tailscale)
+    with_usbip with_openvpn with_openconnect with_tailscale http2legacy)
 experimental=(with_soar with_connectudp)
 profile=full
 

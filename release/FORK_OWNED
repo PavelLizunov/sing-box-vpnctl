@@ -84,9 +84,9 @@ option/route.go +1 -0
 cmd/internal/build_libbox/main.go +6 -27
 constant/v2ray.go +1 -0
 experimental/clashapi/connections.go +1 -0
-# Module pins carry security fixes ahead of upstream for grpc, chi, dhcp and x/ modules.
-go.mod +45 -21
-go.sum +124 -23
+# Module pins carry security fixes ahead of upstream for grpc, chi, dhcp, SFTP, DTLS and x/ modules.
+go.mod +44 -20
+go.sum +99 -50
 include/registry.go +2 -0
 option/v2ray_transport.go +6 -0
 option/wireguard.go +1 -0

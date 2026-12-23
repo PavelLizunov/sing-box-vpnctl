@@ -24,11 +24,13 @@ The optional `with_soar` tag adds the [Soar DNS tunnel outbound](soar.md). It is
 
 Desktop release profiles and both Android release AARs include `with_turnrelay`, `with_soar` and `with_connectudp`. The `with_turnrelay` tag enables [TurnRelay exit](turnrelay.md) with static TURN credentials, a pinned exit certificate, and two allocations by default. To build the shipped Android AARs from this checkout, install the gomobile tools with `make lib_install` and run `go run -tags with_turnrelay,with_soar,with_connectudp ./cmd/internal/build_libbox -target android`. Verify them with `bash release/check_android_profile.sh libbox.aar libbox-legacy.aar`. The default check requires all four Android ABIs in each AAR.
 
+From v1.14.10, Java implementations of `PlatformInterface` must implement `boolean underAppStore()`. Return the value appropriate to the distribution channel.
+
 ## Opt-in Android subscription profile
 
 This profile targets configurations emitted by vpnctl for Android subscriptions. It keeps TurnRelay, Mieru, TrustTunnel, XHTTP, AmneziaWG and the builder's other standard Android features. It omits Soar and CONNECT-UDP because vpnctl does not emit them for these subscriptions. Existing raw JSON profiles that use those outbounds require the full release AARs. The subscription build rejects those outbounds through the existing stubs. The choice is about configuration compatibility and is independent of Google scanning.
 
-Reproduce the CI build from the repository root with Go 1.26.11, OpenJDK 17, an Android SDK and NDK r28.
+Reproduce the CI build from the repository root with Go 1.26.12, OpenJDK 17, an Android SDK and NDK r28.
 
 ```bash
 make lib_install
@@ -41,7 +43,7 @@ The CI check reads the Go build tags in the native library in each AAR (API 24 a
 
 ## Building from source
 
-Go 1.26.11 is used for the measurements in the [transport guide](transports.md). The fork's CI, verification and release workflows pin 1.26.11 so a cached older 1.26 toolchain cannot reintroduce GO-2026-6809.
+CI, verification and release workflows pin Go 1.26.12. Desktop and Android builds use the upstream `http2legacy` tag. The [transport guide](transports.md) records the toolchain for each measurement.
 
 ```bash
 git clone \
