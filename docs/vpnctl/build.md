@@ -62,7 +62,7 @@ go build -trimpath -tags "$TAGS" \
 
 - Linux: `tar.gz` archives for amd64, arm64 and armv7.
 - Windows: `zip` archives for amd64 and arm64.
-- macOS: one universal binary, as `tar.gz` and `zip`.
+- macOS ships one universal binary in both `tar.gz` and `zip`. A Linux runner cross-compiles both Go targets with CGO disabled. LLVM combines the binaries and extracts the Intel and Apple Silicon slices for a byte comparison before packaging.
 - Android: `libbox.aar` (Android 7.0, API 24, and newer) and `libbox-legacy.aar` (Android 5.0, API 21, and newer).
 - `SHA256SUMS` and a `.sha256` file next to every asset.
 

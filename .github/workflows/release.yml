@@ -189,7 +189,7 @@ jobs:
   build-darwin:
     needs: resolve
     name: Build macOS (Universal)
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -235,9 +235,22 @@ jobs:
             -ldflags "-s -w -checklinkname=0 -X github.com/sagernet/sing-box/constant.Version=${{ steps.ver.outputs.version }}" \
             -o dist/sing-box-arm64 ./cmd/sing-box
 
-      - name: Create Universal Binary
+      - name: Create and verify Universal Binary
+        shell: bash
         run: |
-          lipo -create -output dist/sing-box dist/sing-box-amd64 dist/sing-box-arm64
+          set -euo pipefail
+          LIPO=/usr/lib/llvm-18/bin/llvm-lipo
+          if [[ ! -x "$LIPO" ]]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends llvm-18
+          fi
+          "$LIPO" -create -output dist/sing-box dist/sing-box-amd64 dist/sing-box-arm64
+          "$LIPO" dist/sing-box -verify_arch x86_64 arm64
+          "$LIPO" dist/sing-box -thin x86_64 -output "$RUNNER_TEMP/amd64"
+          "$LIPO" dist/sing-box -thin arm64 -output "$RUNNER_TEMP/arm64"
+          cmp dist/sing-box-amd64 "$RUNNER_TEMP/amd64"
+          cmp dist/sing-box-arm64 "$RUNNER_TEMP/arm64"
+          test -x dist/sing-box
           rm dist/sing-box-amd64 dist/sing-box-arm64
           file dist/sing-box
 
