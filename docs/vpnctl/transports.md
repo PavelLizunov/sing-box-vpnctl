@@ -4,7 +4,7 @@
 
 23 декабря 2026 года для выпуска выбрали [стабильный тег SagerNet v1.14.10](https://github.com/SagerNet/sing-box/commit/b6687472371b340a3eb800beeba34d899c5df659). Изменения затрагивают в том числе gRPC, WebSocket, DNS и TUN. Сохранили все транспорты предыдущего выпуска. Сборки CLI и Android используют Go 1.26.12 и тег `http2legacy`. В upstream удалены сервисы CCM и OCM. Приложениям с Java-обвязкой libbox нужно реализовать `PlatformInterface.underAppStore()`.
 
-Перед выпуском обновили зависимости до `github.com/pkg/sftp v1.13.13`, `github.com/pion/dtls/v3 v3.1.14` и `golang.org/x/net v0.64.0`. Для новой версии x/net требуется `golang.org/x/crypto v0.60.0`. Для совместимости с AmneziaWG продолжает действовать `replace` на локальный модуль WireGuard. Изменения внешнего wireguard-go автоматически в него не попадают.
+Перед выпуском обновили зависимости до `github.com/go-chi/chi/v5 v5.5.0`, `github.com/pkg/sftp v1.13.13`, `github.com/pion/dtls/v3 v3.1.14` и `golang.org/x/net v0.64.0`. Для новой версии x/net требуется `golang.org/x/crypto v0.60.0`. Для совместимости с AmneziaWG продолжает действовать `replace` на локальный модуль WireGuard. Изменения внешнего wireguard-go автоматически в него не попадают.
 
 При сравнении реестров, тегов и зависимостей учли [ветку разработки](https://github.com/SagerNet/sing-box/commit/cc9605359138bf9ee3e35419292d3f47f40f065e) и отдельно [v1.15.0-beta.4](https://github.com/SagerNet/sing-box/commit/cabe4b2386ce26fac20e9309bc1e59d45e84170d). Пробная сборка 1.15 потребовала дополнительных изменений в Android. Новые протоколы пока не включаем. Для них нужны совместимый сервер и отдельное подтверждение работы на нужной сети.
 
