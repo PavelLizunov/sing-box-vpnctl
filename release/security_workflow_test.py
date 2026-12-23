@@ -23,7 +23,7 @@ class ReleaseSecurityTests(unittest.TestCase):
             self.assertTrue(versions, name)
             for version in versions:
                 self.assertRegex(version, r"^\d+\.\d+\.\d+$", name)
-                self.assertGreaterEqual(tuple(map(int, version.split("."))), (1, 26, 10), name)
+                self.assertGreaterEqual(tuple(map(int, version.split("."))), (1, 26, 12), name)
 
     def test_no_clobber_or_forced_tag(self):
         text = WORKFLOW.read_text()
@@ -39,8 +39,8 @@ class ReleaseSecurityTests(unittest.TestCase):
         for name, tags in profiles.items():
             with self.subTest(profile=name):
                 enabled = set(tags.split(","))
-                self.assertTrue({"with_trusttunnel", "with_mieru", "with_soar", "with_connectudp"} <= enabled)
-                self.assertTrue({"with_naive_outbound", "with_purego"}.isdisjoint(enabled))
+                self.assertTrue({"with_trusttunnel", "with_mieru", "with_soar", "with_connectudp", "with_turnrelay", "http2legacy"} <= enabled)
+                self.assertTrue({"with_naive_outbound", "with_purego", "with_ccm", "with_ocm"}.isdisjoint(enabled))
 
     def test_exact_revision_and_native_attestation(self):
         text = WORKFLOW.read_text()
@@ -55,7 +55,7 @@ class AndroidProfileTests(unittest.TestCase):
     SUBSCRIPTION_TAGS = (
         "with_turnrelay", "with_trusttunnel", "with_mieru", "with_awg", "with_xhttp",
         "with_gvisor", "with_quic", "with_wireguard", "with_utls", "with_clash_api",
-        "with_v2ray_api", "with_usbip", "with_openvpn", "with_openconnect", "with_tailscale",
+        "with_v2ray_api", "with_usbip", "with_openvpn", "with_openconnect", "with_tailscale", "http2legacy",
     )
     EXPERIMENTAL_TAGS = ("with_soar", "with_connectudp")
     FULL_TAGS = SUBSCRIPTION_TAGS + EXPERIMENTAL_TAGS
@@ -93,7 +93,7 @@ class AndroidProfileTests(unittest.TestCase):
         regular = self.aar("libbox.aar", self.FULL_TAGS)
         legacy = self.aar("libbox-legacy.aar", self.FULL_TAGS)
         self.verify(regular, legacy)
-        for feature in self.EXPERIMENTAL_TAGS:
+        for feature in self.EXPERIMENTAL_TAGS + ("http2legacy",):
             with self.subTest(feature=feature):
                 tags = tuple(tag for tag in self.FULL_TAGS if tag != feature)
                 legacy = self.aar("libbox-legacy.aar", tags)
