@@ -31,6 +31,7 @@ type Client struct {
 	dialOptions []grpc.DialOption
 	conn        atomic.Pointer[grpc.ClientConn]
 	connAccess  sync.Mutex
+	pending     *pendingDial
 }
 
 func NewClient(ctx context.Context, dialer N.Dialer, serverAddr M.Socksaddr, options option.V2RayGRPCOptions, tlsConfig tls.Config) (adapter.V2RayClientTransport, error) {
@@ -77,28 +78,16 @@ func NewClient(ctx context.Context, dialer N.Dialer, serverAddr M.Socksaddr, opt
 	}, nil
 }
 
-func (c *Client) connect() (*grpc.ClientConn, error) {
+func (c *Client) connect(ctx context.Context) (*grpc.ClientConn, error) {
 	conn := c.conn.Load()
 	if conn != nil && conn.GetState() != connectivity.Shutdown {
 		return conn, nil
 	}
-	c.connAccess.Lock()
-	defer c.connAccess.Unlock()
-	conn = c.conn.Load()
-	if conn != nil && conn.GetState() != connectivity.Shutdown {
-		return conn, nil
-	}
-	//nolint:staticcheck
-	conn, err := grpc.DialContext(c.ctx, c.serverAddr, c.dialOptions...)
-	if err != nil {
-		return nil, err
-	}
-	c.conn.Store(conn)
-	return conn, nil
+	return c.dial(ctx)
 }
 
 func (c *Client) DialContext(ctx context.Context) (net.Conn, error) {
-	clientConn, err := c.connect()
+	clientConn, err := c.connect(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +109,12 @@ func (c *Client) DialContext(ctx context.Context) (net.Conn, error) {
 }
 
 func (c *Client) Close() error {
+	c.connAccess.Lock()
+	if c.pending != nil {
+		c.pending.cancel()
+	}
 	conn := c.conn.Swap(nil)
+	c.connAccess.Unlock()
 	if conn != nil {
 		conn.Close()
 	}

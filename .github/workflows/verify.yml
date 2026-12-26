@@ -51,7 +51,7 @@ jobs:
           go test -race -count=1 -timeout=300s ./device ./conn
 
       - name: Test fork packages with the race detector
-        run: go test -race -count=5 -timeout=600s -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp -ldflags=-checklinkname=0 ./option ./transport/wireguard ./transport/v2rayxhttp
+        run: go test -race -count=5 -timeout=600s -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp -ldflags=-checklinkname=0 ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2raywebsocket ./transport/v2raygrpc
 
       - name: Run the whole suite as upstream does
         run: go test -count=1 -exec sudo -tags "$(cat release/DEFAULT_BUILD_TAGS_OTHERS)" -ldflags "$(cat release/LDFLAGS)" ./...
@@ -60,7 +60,7 @@ jobs:
         run: go test -count=1 -ldflags=-checklinkname=0 ./include
 
       - name: Vet fork packages
-        run: go vet -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2ray ./protocol/wireguard
+        run: go vet -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2raywebsocket ./transport/v2raygrpc ./transport/v2ray ./protocol/wireguard
 
       - name: Build candidate and pinned official AWG peer
         run: |
