@@ -40,6 +40,7 @@ type Endpoint struct {
 	pause          pause.Manager
 	pauseCallback  *list.Element[pause.Callback]
 	stateAccess    sync.Mutex
+	bindRetry      *bindRetry
 }
 
 func NewEndpoint(options EndpointOptions) (*Endpoint, error) {
@@ -296,6 +297,7 @@ func (e *Endpoint) Close() error {
 	}
 	e.stateAccess.Lock()
 	defer e.stateAccess.Unlock()
+	e.cancelBindRetryLocked()
 	if e.device != nil {
 		e.device.Down()
 		e.device.Close()
@@ -318,7 +320,7 @@ func (e *Endpoint) BindUpdate() error {
 	if e.device == nil || e.pause != nil && e.pause.IsNetworkPaused() {
 		return nil
 	}
-	return e.device.BindUpdate()
+	return e.refreshBindLocked(false, 0)
 }
 
 func (e *Endpoint) onPauseUpdated(event int) {
@@ -335,9 +337,10 @@ func (e *Endpoint) updateNetworkPause(paused bool) {
 		return
 	}
 	if paused {
+		e.cancelBindRetryLocked()
 		e.device.Down()
 	} else {
-		e.device.Up()
+		e.refreshBindLocked(true, 0)
 	}
 }
 

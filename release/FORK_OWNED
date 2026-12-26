@@ -72,6 +72,8 @@ transport/v2ray/registry.go
 transport/v2raywebsocket/vpnctl_host_test.go
 transport/v2rayxhttp/*
 transport/wireguard/*awg*
+transport/wireguard/bind_retry.go
+transport/wireguard/bind_retry_test.go
 transport/wireguard/masque_cps_test.go
 
 [derived]
@@ -101,5 +103,5 @@ release/DEFAULT_BUILD_TAGS_OTHERS +1 -1
 release/DEFAULT_BUILD_TAGS_WINDOWS +1 -1
 transport/v2ray/transport.go +3 -15
 transport/wireguard/client_bind.go +5 -3
-transport/wireguard/endpoint.go +10 -1
+transport/wireguard/endpoint.go +15 -3
 transport/wireguard/endpoint_options.go +2 -0
