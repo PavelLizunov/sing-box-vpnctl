@@ -105,10 +105,9 @@ func NewEndpoint(options EndpointOptions) (*Endpoint, error) {
 		return nil, err
 	}
 	allowedAddresses := allowedIPSet.Prefixes()
-	awgJunk := options.AmneziaWG.S4
 	if options.MTU == 0 {
 		options.MTU = 1408
-		if awgJunk > 0 {
+		if options.AmneziaWG.S4 > 0 {
 			options.MTU = 1280
 		}
 	}
@@ -266,6 +265,7 @@ func (e *Endpoint) Start(postStart bool) error {
 	e.pause = service.FromContext[pause.Manager](e.options.Context)
 	if e.pause != nil {
 		e.pauseCallback = e.pause.RegisterCallback(e.onPauseUpdated)
+		e.updateNetworkPause(e.pause.IsNetworkPaused())
 	}
 	e.allowedIPs = wgDevice.AllowedIPs()
 	return nil

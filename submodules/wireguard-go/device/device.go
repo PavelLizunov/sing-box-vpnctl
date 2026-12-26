@@ -198,6 +198,9 @@ func (device *Device) changeState(want deviceState) (err error) {
 	case old:
 		return nil
 	case deviceStateUp:
+		if device.pauseManager != nil && device.pauseManager.IsNetworkPaused() {
+			return nil
+		}
 		device.state.state.Store(uint32(deviceStateUp))
 		err = device.upLocked()
 		if err == nil {

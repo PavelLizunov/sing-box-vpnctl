@@ -94,6 +94,7 @@ jobs:
           cases = [row for row in rows if row['kind'] == 'case']
           assert len(cases) == 1
           row = cases[0]
+          print('Offline control:', {k: row.get(k) for k in ('alive', 'missing_default_interface', 'native_handshake', 'http', 'udp', 'pass')}, flush=True)
           assert row['alive'] and row['missing_default_interface'] and not row['native_handshake']
           assert not row['pass'] and row['http'] == row['udp'] == 'timeout'
           assert rows[-1] == {'kind': 'summary', 'pass': False, 'cases': 1}
