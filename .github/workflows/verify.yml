@@ -53,6 +53,9 @@ jobs:
       - name: Test fork packages with the race detector
         run: go test -race -count=5 -timeout=600s -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp,with_grpc -ldflags=-checklinkname=0 ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2raywebsocket ./transport/v2raygrpc
 
+      - name: Repeat listener recovery across scheduler settings
+        run: go test -race -count=8 -cpu=1,4 -timeout=180s -run '^TestEndpointNetworkPauseResume$' -tags with_awg,with_wireguard,with_gvisor -ldflags=-checklinkname=0 ./transport/wireguard
+
       - name: Run the whole suite as upstream does
         run: go test -count=1 -exec sudo -tags "$(cat release/DEFAULT_BUILD_TAGS_OTHERS)" -ldflags "$(cat release/LDFLAGS)" ./...
 

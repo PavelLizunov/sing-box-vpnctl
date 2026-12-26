@@ -71,6 +71,8 @@ func TestEndpointNetworkPauseResume(t *testing.T) {
 	require.Eventually(t, retrying, 5*time.Second, 10*time.Millisecond)
 	require.NoError(t, holder.Close())
 	portActive := func() bool {
+		ep.stateAccess.Lock()
+		defer ep.stateAccess.Unlock()
 		conn, err := net.ListenUDP("udp4", addr)
 		if err == nil {
 			conn.Close()
@@ -97,7 +99,11 @@ func TestEndpointNetworkPauseResume(t *testing.T) {
 	manager.NetworkPause()
 	require.Eventually(t, func() bool { return !retrying() }, 5*time.Second, 10*time.Millisecond)
 	require.NoError(t, blocker.Close())
-	require.Never(t, portActive, 400*time.Millisecond, 20*time.Millisecond)
+	// Race: A background port probe can outlive its deadline and steal the next listener's bind.
+	for until := time.Now().Add(400 * time.Millisecond); time.Now().Before(until); {
+		require.False(t, portActive())
+		time.Sleep(20 * time.Millisecond)
+	}
 
 	occupied, err := net.ListenUDP("udp4", addr)
 	require.NoError(t, err)
