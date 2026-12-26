@@ -24,6 +24,8 @@ The optional `with_soar` tag adds the [Soar DNS tunnel outbound](soar.md). It is
 
 Desktop release profiles and both Android release AARs include `with_turnrelay`, `with_soar` and `with_connectudp`. The `with_turnrelay` tag enables [TurnRelay exit](turnrelay.md) with static TURN credentials, a pinned exit certificate, and two allocations by default. To build the shipped Android AARs from this checkout, install the gomobile tools with `make lib_install` and run `go run -tags with_turnrelay,with_soar,with_connectudp ./cmd/internal/build_libbox -target android`. Verify them with `bash release/check_android_profile.sh libbox.aar libbox-legacy.aar`. The default check requires all four Android ABIs in each AAR.
 
+From v1.14.11, applications implementing the Java `ShellSession` interface must implement `int stderrFD()`. Rebuild against the matching AAR.
+
 From v1.14.10, Java implementations of `PlatformInterface` must implement `boolean underAppStore()`. Return the value appropriate to the distribution channel.
 
 ## Opt-in Android subscription profile

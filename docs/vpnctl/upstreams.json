@@ -3,63 +3,63 @@
   "repositories": [
     {
       "repo": "SagerNet/sing-box",
-      "refs": {"HEAD": "cc9605359138bf9ee3e35419292d3f47f40f065e", "stable": "b6687472371b340a3eb800beeba34d899c5df659"},
-      "release": "v1.14.10",
+      "refs": {"HEAD": "744473e946427f6558e5c8a8422d51bc171f06a8", "stable": "404d5d746671e0b4d8e158a7abb7ca402fa4e69c"},
+      "release": "v1.14.11",
       "issues": {"4534": "2026-09-15T06:43:09Z"},
       "paths": ["include/*", "option/*", "protocol/*", "transport/*", "adapter/*", "route/*", "dns/*", "go.mod"]
     },
     {
       "repo": "hiddify/hiddify-sing-box",
-      "refs": {"HEAD": "b11238d229fec1044638129e5bfb6d21ee81a46c", "main": "17127b0535dfcd2b35b732ed9cd0768518c78a54"},
+      "refs": {"HEAD": "c44e968b2463758aadcbb66957d6e99e0cbfaef0", "main": "17127b0535dfcd2b35b732ed9cd0768518c78a54"},
       "release": "v1.13.0.h5",
       "paths": ["h_*.go", "include/*", "option/*", "protocol/*", "transport/*", "adapter/*", "route/*", "dns/*", "go.mod"]
     },
     {
       "repo": "hiddify/hiddify-core",
-      "refs": {"HEAD": "b5a0e200a2d7ce1b860b566d88139f898decb0b7"},
-      "release": "v5.9.15",
+      "refs": {"HEAD": "0a0d403af1491d57cfbeb03fce04c2a6f22d4728"},
+      "release": "v6.2.1",
       "paths": ["extension/*", "platform/*", "v2/*", "hiddify-sing-box", "ray2sing", "go.mod"]
     },
     {
       "repo": "hiddify/hiddify-app",
-      "refs": {"HEAD": "66c17f83a55233ef4a1c80a4606df811227cc210"},
+      "refs": {"HEAD": "4e1d36f0289512b61255cfdb89a610305e6753fc"},
       "release": "v5.9.15",
       "paths": ["hiddify-core", "lib/*", "android/*", "linux/*", "pubspec.yaml"]
     },
     {
       "repo": "hiddify/ray2sing",
-      "refs": {"HEAD": "a722bf1b184d7fcf10248dee45fc099d62646ca8"},
+      "refs": {"HEAD": "a051d6a2b1e074a1b5632ea167402fb2035084a2"},
       "release": null,
       "paths": ["ray2sing/*", "go.mod"]
     },
     {
       "repo": "hiddify/sing-tun",
-      "refs": {"HEAD": "fe80f0918269863a13628e53e4557b038882504f"},
+      "refs": {"HEAD": "73f8165280b8c405cd868531fea70a4f3ed9fb01"},
       "release": null,
       "paths": ["*.go", "go.mod"]
     },
     {
       "repo": "hiddify/hiddify.com",
-      "refs": {"HEAD": "18d5174c13a8a534d2d859503a9a25733460a1ba"},
+      "refs": {"HEAD": "258fd5c3de89a9cb378b37e554bb46e77654e5ff"},
       "release": null,
       "paths": ["docs/core/features/*"]
     },
     {
       "repo": "romanrublev/turnrelay",
-      "refs": {"HEAD": "4c3dc7ad19f564bf6a1e82ab53038cb85a835420"},
-      "release": "v0.7.0-beta",
+      "refs": {"HEAD": "17cc33668d45078e9953e965a3ea357badfbd3a4"},
+      "release": "v1.2.0",
       "paths": ["singbox/*", "relay/*", "provider/*", "credpool/*", "obfs/*", "mux/*", "exit/*", "go.mod"]
     },
     {
       "repo": "pion/turn",
-      "refs": {"HEAD": "7bffbda6e8137fbfe15e239f8c3655ec4024d562", "v5.1.3": "f00fda475f1eb3eaa20daac3cd1c0f6a101b9db8"},
-      "release": "v6.0.0-rc.1",
+      "refs": {"HEAD": "be6a4fb7f9a29849108738bfb3fb8ee03873060d", "v5.1.3": "f00fda475f1eb3eaa20daac3cd1c0f6a101b9db8"},
+      "release": "v5.1.5",
       "paths": ["*.go", "go.mod"]
     },
     {
       "repo": "shtorm-7/sing-box-extended",
-      "refs": {"HEAD": "ec8956ae07d2c0103b19d56b02f0c798e802a68b"},
-      "release": "v1.14.3-extended-2.7.3",
+      "refs": {"HEAD": "e9c1af7515507aaed92385553fc7add38fbe5d2f"},
+      "release": "v1.14.10-extended-2.7.6",
       "paths": ["include/*", "option/*", "protocol/*", "transport/*", "go.mod"]
     },
     {
@@ -70,32 +70,32 @@
     },
     {
       "repo": "gr33nimax/hydracore",
-      "refs": {"HEAD": "8f40627aa38bc797610fa886450ffdace5b1edeb"},
-      "release": "hydracore-sbe-1.14.3-stable-1",
+      "refs": {"HEAD": "48766799dbb7a79c4f79d3dbe707cae111a09958"},
+      "release": "hydracore-sbe-1.14.10-stable-1",
       "paths": ["include/*", "protocol/*", "transport/*", "release/UPSTREAM_BASELINE", "go.mod"]
     },
     {
       "repo": "p1neappleXpress/OpenFlux",
-      "refs": {"HEAD": "edcf77a1848a72370cfba9f346d3b897b61e7e7d", "nightly": "f492a1a33b7581ad8f88118f97e0b866adda3cdc"},
+      "refs": {"HEAD": "0a4e645da6b38efea019ed92c7b46e4b17634d1b", "nightly": "f492a1a33b7581ad8f88118f97e0b866adda3cdc"},
       "release": "v0.17.1",
       "paths": ["transport/*", "tunnel/*", "main.go", "go.mod"]
     },
     {
       "repo": "ghostlane-project/olcrtc",
-      "refs": {"HEAD": "068c59528961193fa2fc476e7c19601337713236"},
-      "release": "v0.15.1",
+      "refs": {"HEAD": "e46307cedc67d3236aba3da3e521dc04f4cabd81"},
+      "release": "v0.20.0",
       "paths": ["pkg/olcrtc/*", "internal/engine/*", "internal/crypto/*", "go.mod"]
     },
     {
       "repo": "ghostlane-project/ghostlane",
-      "refs": {"HEAD": "8ba9366fbba2b3ded7a86f792bd2869b6b81c41d"},
-      "release": "v1.0.472",
+      "refs": {"HEAD": "5982e3ae0c7caad691f504daa27be5be93da36ff"},
+      "release": "v1.0.544",
       "paths": ["cli/*", "sharedUI/*/SmartConnect.kt", "THIRD_PARTY_NOTICES.md"]
     },
     {
       "repo": "kulikov0/whitelist-bypass",
-      "refs": {"HEAD": "d1c48c06c0abe64ce30f404cddd54989edddaa70"},
-      "release": "v0.5.2",
+      "refs": {"HEAD": "234f05059389e06395ca486f7183ec51b55520f5"},
+      "release": "v0.5.3",
       "paths": ["headless/*", "relay/*", "go.mod"]
     },
     {
@@ -106,7 +106,7 @@
     },
     {
       "repo": "masterking32/MasterDnsVPN",
-      "refs": {"HEAD": "7198b45b86c7def2e226e41bcca3eca8ca2ea502"},
+      "refs": {"HEAD": "f6432df54cbc6f4c3a3ee30591f0ea663c67f7d4"},
       "release": "v2026.11.18.210322-7198b45",
       "paths": ["internal/*", "cmd/*", "go.mod"]
     },
@@ -118,44 +118,44 @@
     },
     {
       "repo": "fiddyschmitt/File-Tunnel",
-      "refs": {"HEAD": "8bc2563de9c6b76a81e2ee3e26042ae6cfbc27e8"},
+      "refs": {"HEAD": "74365f4485f8b8c2024ca6e1e2c66ea8b0e707a7"},
       "release": "v3.5.8",
       "paths": ["ft/IO/*", "ft/ft.csproj"]
     },
     {
       "repo": "getlantern/flashlight",
-      "refs": {"HEAD": "b0124e6474120ce96464b0d7c77ec8589d84c538"},
+      "refs": {"HEAD": "f578365da2a8407d4e065aea7e9bafc627365b1f"},
       "release": "v7.6.243",
       "paths": ["chained/*", "go.mod"]
     },
     {
       "repo": "SagerNet/sing-tun",
-      "refs": {"HEAD": "f1dd9d4d8bb9b62ab9134ba0d71b220c87af20c3"},
+      "refs": {"HEAD": "d50bfc2ed814a05b46bc8ab1083a89e778cd7a97"},
       "release": null,
       "paths": ["*.go", "go.mod"]
     },
     {
       "repo": "SUDOKU-ASCII/sudoku",
-      "refs": {"HEAD": "b1d1f0e767653d2c70e2ff814a01264c7dedf1f4"},
-      "release": "v0.5.2-1",
+      "refs": {"HEAD": "a7cb5ec53eb079199401b5aeeb02fa701a20daee"},
+      "release": "v0.5.2-2",
       "paths": ["*.go", "go.mod"]
     },
     {
       "repo": "enfein/mieru",
-      "refs": {"HEAD": "1504038739fb09f5fcd538e7387a512270ff59d1"},
-      "release": "v3.40.0",
+      "refs": {"HEAD": "14161ed29df80ef18c2e7207ff807c4dcd1b1a1a"},
+      "release": "v3.41.0",
       "paths": ["*.go", "go.mod"]
     },
     {
       "repo": "TrustTunnel/TrustTunnel",
-      "refs": {"HEAD": "3c3753c9dfeddc4d1522e22dffc228dd1c4f948c"},
+      "refs": {"HEAD": "5fc89cd55edc47a810b4d09ed2ced7053610d8c3"},
       "release": "v1.3.1",
       "paths": ["*.rs", "Cargo.toml", "Cargo.lock"]
     },
     {
       "repo": "Psiphon-Labs/psiphon-tunnel-core",
-      "refs": {"HEAD": "7d4cf9f869a32e0bb1d320f0f39e509c98476021"},
-      "release": "v2.0.43",
+      "refs": {"HEAD": "515c9365b86dda204e0759e870f2ba6690e043f4"},
+      "release": "v2.0.44",
       "paths": ["psiphon/*", "go.mod"]
     },
     {
@@ -166,25 +166,25 @@
     },
     {
       "repo": "amnezia-vpn/amneziawg-go",
-      "refs": {"HEAD": "08fe3d33bbb116be09a6183d02609311b8b0c9e8"},
+      "refs": {"HEAD": "1015ffbe5c7c17b1911521bdd9c8f63b8bfc5c11"},
       "release": null,
       "paths": ["*.go", "go.mod"]
     },
     {
       "repo": "hiddify/amneziawg-go",
-      "refs": {"HEAD": "b5928efb6ca19f0153958460c3d141f04abc5c2e", "v5": "a2ae165a1b3f062ce9dd3dc3353ebd1c591847a5"},
+      "refs": {"HEAD": "a2ae165a1b3f062ce9dd3dc3353ebd1c591847a5", "v5": "5ee75cd2de904d8ff5b543fc15404cb137ee67ae"},
       "release": null,
       "paths": ["*.go", "go.mod"]
     },
     {
       "repo": "hiddify/MasterDnsVPN",
-      "refs": {"HEAD": "cfb18fab25ac4ddc682e433f0edf1524813a94ab", "hiddify": "a6b693698ee8246ca415a994bb6da40d66dddba7"},
+      "refs": {"HEAD": "5e2c404816502c907ee0476e076f5c59b7d0056a", "hiddify": "a6b693698ee8246ca415a994bb6da40d66dddba7"},
       "release": null,
       "paths": ["*.go", "go.mod"]
     },
     {
       "repo": "hiddify/soar",
-      "refs": {"HEAD": "fea80aae6c60a9f27d7358e5f967cbc9b57bb37d", "hiddify": "e18587bc9fb62f326124d1f3eb0ceb31708bd077"},
+      "refs": {"HEAD": "ca9dad5593a732a29b0f75029d5d8d0272344f34", "hiddify": "d7c81ce7dff97a295a90f9b61d9ef91bb903633a"},
       "release": null,
       "paths": ["*.go", "go.mod"]
     },
@@ -196,32 +196,32 @@
     },
     {
       "repo": "hiddify/GooseRelayVPN",
-      "refs": {"HEAD": "0e68c2a3ae4c13088d8d8aba6ba279910924e96f"},
+      "refs": {"HEAD": "55c8a01862d33de29599a81ff853e6eae664952c"},
       "release": null,
       "paths": ["*.py", "*.go", "go.mod", "requirements*.txt"]
     },
     {
       "repo": "net2share/vaydns",
-      "refs": {"HEAD": "a0ff70110d5e96686ab8f4c8e1c44cd09be07a75"},
-      "release": "v0.2.8",
+      "refs": {"HEAD": "31a9bd678563f3b7b6b4299e7e6ab71d6ee7d6cf"},
+      "release": "v0.2.9",
       "paths": ["*.go", "go.mod"]
     },
     {
       "repo": "hiddify/vaydns",
-      "refs": {"HEAD": "75d556afd23a8f4cf93392f4a8e218aac1fa3ff0"},
+      "refs": {"HEAD": "e694a50a36b123a77bef637fe7b4fe07ada6f39c"},
       "release": "v0.3.0",
       "paths": ["*.go", "go.mod"]
     },
     {
       "repo": "xchacha20-poly1305/sing-trusttunnel",
-      "refs": {"HEAD": "c9ea50baaec1e6260332c434f628b1c848de534b"},
-      "release": "v0.3.2",
+      "refs": {"HEAD": "d817664099a97879b6db257567c9c803fd959a95"},
+      "release": "v0.3.3",
       "paths": ["*.go", "go.mod"]
     },
     {
       "repo": "XTLS/Xray-core",
-      "refs": {"HEAD": "919d0ae8eb54b1f4728ce68bef629840b570bb6b"},
-      "release": "v26.11.9",
+      "refs": {"HEAD": "cb0b20ee851d7fd68a903756b0c6ae3cd6486349"},
+      "release": "v26.12.22",
       "paths": ["transport/internet/*", "proxy/*", "go.mod"]
     },
     {

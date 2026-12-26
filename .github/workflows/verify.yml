@@ -115,6 +115,16 @@ jobs:
           sudo install -m 0755 scripts/turn_tun_probe.py "$RUNNER_TEMP/sing-box-turn" "$probe_dir/"
           sudo python3 -B "$probe_dir/turn_tun_probe.py" --sing-box "$probe_dir/sing-box-turn" --turnserver /usr/bin/turnserver
 
+      - name: Retain both verified Linux builds for network checks
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-interop-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/sing-box-interop
+            ${{ runner.temp }}/sing-box-turn
+          if-no-files-found: error
+          retention-days: 3
+
   embedded:
     name: Embedded WireGuard on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
