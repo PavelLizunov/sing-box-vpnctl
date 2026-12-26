@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/sagernet/sing-box/common/dialer"
 	"github.com/sagernet/sing-box/service/powerreport"
@@ -40,7 +41,7 @@ type Endpoint struct {
 	pause          pause.Manager
 	pauseCallback  *list.Element[pause.Callback]
 	stateAccess    sync.Mutex
-	bindRetry      *bindRetry
+	bindRetry      atomic.Pointer[bindRetry]
 }
 
 func NewEndpoint(options EndpointOptions) (*Endpoint, error) {
@@ -276,6 +277,7 @@ func (e *Endpoint) DialContext(ctx context.Context, network string, destination 
 	if !destination.Addr.IsValid() {
 		return nil, E.Cause(os.ErrInvalid, "invalid non-IP destination")
 	}
+	e.retryBindOnDemand(ctx)
 	return e.tunDevice.DialContext(ctx, network, destination)
 }
 
@@ -283,6 +285,7 @@ func (e *Endpoint) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
 	if !destination.Addr.IsValid() {
 		return nil, E.Cause(os.ErrInvalid, "invalid non-IP destination")
 	}
+	e.retryBindOnDemand(ctx)
 	return e.tunDevice.ListenPacket(ctx, destination)
 }
 
