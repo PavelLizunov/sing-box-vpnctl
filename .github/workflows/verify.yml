@@ -103,6 +103,11 @@ jobs:
           sudo unshare --net --mount --propagation private -- /usr/bin/python3 -B scripts/awg_official_interop.py \
             --isolated-netns --sing-box "$RUNNER_TEMP/sing-box-interop" \
             --official "$RUNNER_TEMP/awg31-reference" \
+            --official-sha256 "$(sha256sum "$RUNNER_TEMP/awg31-reference" | cut -d ' ' -f1)" \
+            --case awg2 --role official_client --resume-control
+          sudo unshare --net --mount --propagation private -- /usr/bin/python3 -B scripts/awg_official_interop.py \
+            --isolated-netns --sing-box "$RUNNER_TEMP/sing-box-interop" \
+            --official "$RUNNER_TEMP/awg31-reference" \
             --official-sha256 "$(sha256sum "$RUNNER_TEMP/awg31-reference" | cut -d ' ' -f1)"
 
       - name: Check TURN and Linux TUN against an isolated coturn peer

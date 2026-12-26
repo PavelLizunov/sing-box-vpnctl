@@ -305,6 +305,7 @@ func (device *Device) handleDeviceLine(ipcDev *ipcSetDevice, key, value string) 
 
 		device.net.Lock()
 		device.net.port = uint16(port)
+		device.net.portExplicit = port != 0
 		device.net.Unlock()
 
 		if err := device.BindUpdate(); err != nil {
