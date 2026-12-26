@@ -69,6 +69,7 @@ scripts/check_transport_upstreams_test.py
 scripts/turn_tun_probe.py
 scripts/turnrelay_windows_probe.ps1
 transport/v2ray/registry.go
+transport/v2raywebsocket/vpnctl_host_test.go
 transport/v2rayxhttp/*
 transport/wireguard/*awg*
 transport/wireguard/masque_cps_test.go
@@ -84,9 +85,13 @@ option/route.go +1 -0
 cmd/internal/build_libbox/main.go +6 -27
 constant/v2ray.go +1 -0
 experimental/clashapi/connections.go +1 -0
+# Stable WebSocket origin checks from 94bd31257. Drop when upstream includes them.
+experimental/clashapi/server.go +17 -1
+option/api.go +1 -1
+service/api/web_bridge_websocket.go +1 -1
 # Module pins carry security fixes ahead of upstream for grpc, chi, dhcp, SFTP, DTLS and x/ modules.
-go.mod +44 -20
-go.sum +99 -50
+go.mod +45 -21
+go.sum +101 -52
 include/registry.go +2 -0
 option/v2ray_transport.go +6 -0
 option/wireguard.go +1 -0

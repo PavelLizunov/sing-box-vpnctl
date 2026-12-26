@@ -92,7 +92,10 @@ func TestAWGEndpointStartSecretRedaction(t *testing.T) {
 				}
 			}
 
-			err = endpoint.Start(false)
+			if err := endpoint.Start(false); err != nil {
+				t.Fatal("userspace WireGuard must defer device configuration to post-start")
+			}
+			err = endpoint.Start(true)
 			if err == nil {
 				t.Fatal("Start must reject the runtime UAPI configuration")
 			}

@@ -1,5 +1,24 @@
 # Транспорты сетевого ядра
 
+## Переход на sing-box v1.14.11
+
+26 декабря 2026 года. База выпуска — [SagerNet v1.14.11](https://github.com/SagerNet/sing-box/tree/dd41fd809165ededc39f55d8017713cc7a223b30). Реестры в `include/`, типы в `option/` и стандартные теги между 1.14.10 и 1.14.11 не менялись. Сохранили полный набор транспортов, отдельный профиль `with_turn`, локальный WireGuard с AmneziaWG и Go 1.26.12. Из стабильного тега взяли семь обновлений модулей SagerNet, включая исправления в sing-mux, sing-quic и sing-vmess.
+
+### Совместимость
+
+- [Клиент WebSocket](https://github.com/SagerNet/sing-box/commit/9ec0aff352428d9bf89f952a1934ab1e3910b4c6) при отсутствии явного Host использует имя из TLS без порта. Если сервер ожидает прежнее значение с портом, укажите его в `transport.headers.Host`. Адрес TCP остаётся прежним. [Локальный тест](../../transport/v2raywebsocket/vpnctl_host_test.go) сверяет Host, SNI и адрес назначения в шести вариантах. Он не измеряет доступность из сети оператора.
+- В Android скорректирован порядок запуска WireGuard относительно TUN. Локальный модуль WireGuard проверяет состояние сети перед включением устройства. После регистрации обработчика ядро сверяет состояние ещё раз, чтобы учесть паузу или восстановление сети во время запуска. Реализации `ShellSession` должны предоставить `stderrFD()`. В Windows и macOS правила имён и путей процессов теперь игнорируют регистр. При переносе правил с Linux проверьте возможные совпадения.
+- Из [ветки stable](https://github.com/SagerNet/sing-box/tree/404d5d746671e0b4d8e158a7abb7ca402fa4e69c) отдельно перенесены [проверка Origin для WebSocket в API и Clash API](https://github.com/SagerNet/sing-box/commit/94bd31257fd02e0deaff40fa4e911e2008736b51) и [исправление DNS для DERP без имени](https://github.com/SagerNet/sing-box/commit/0c61bcfc0526eb380f2067a4820e8bed58e32b61). Для первого заданы точные границы изменений в трёх файлах. Для второго закреплена библиотека Tailscale `4fb5ace8dccd`. Она участвует в Android AAR. В обычном настольном профиле тег `with_tailscale` выключен. Внешний выход Tailscale работает отдельно.
+
+### Сравнение источников
+
+В [инвентаре](upstreams.json) записаны проверенные ревизии 38 проектов. Поле release отражает выбор GitHub Latest, а версии зависимостей сборки закреплены в [go.mod](../../go.mod).
+
+- В [1.15.0-beta.6](https://github.com/SagerNet/sing-box/tree/ad93cbc1c4088f025dcc57842f66e76cb8c29085) есть клиент и сервер IKEv2, SSTP и MASQUE CONNECT-IP, а также `tailcat` с DERP. В [testing](https://github.com/SagerNet/sing-box/tree/744473e946427f6558e5c8a8422d51bc171f06a8) добавлен клиент NetBird. Переход на sing-wireguard требует отдельной интеграции наших изменений WireGuard. Эти функции в выпуск не включены.
+- [Hiddify Core 6.2.1](https://github.com/hiddify/hiddify-core/tree/0a0d403af1491d57cfbeb03fce04c2a6f22d4728) использует Go 1.27.5 и собственные подмодули. В hiddify-sing-box `c44e968b` есть серверы ShadowQUIC и Juicity, в ray2sing `a051d6a2` преобразование профилей Aether в WireGuard или MASQUE. Приложение `4e1d36f0` использует эту связку. У sing-tun `73f81652` изменено восстановление Linux rp_filter и добавлен внешний Wintun. Проверены также материалы hiddify.com. Целиком переносить эту связку в стабильную сборку не стали.
+- [TurnRelay 1.2.0](https://github.com/romanrublev/turnrelay/tree/648a2e7a044d200bd58d284daa31e13816a6371a) изменил работу с учётными данными и выделением соединений. Сохраняем адаптацию `4c3dc7ad` и Pion TURN 5.1.3 до парных испытаний с сервером. Для Pion 5.1.5 требуется отдельная проверка одновременных запросов разрешений.
+- В [Mieru 3.41.0](https://github.com/enfein/mieru/tree/adc9a97a613353578f06784b2cd61f3816e4cc69) меняются закрытие UDP и выбор пользователя на сервере. В [sing-trusttunnel 0.3.3](https://github.com/xchacha20-poly1305/sing-trusttunnel/tree/5194eaf042540736944cf1f85193ade15b21f996) меняются обработка UDP и остановка HTTP/2 и HTTP/3. Сохраняем 3.40.0 и 0.3.2. Новые регистрации в других форках и обновления серверов сами по себе не подтверждают совместимость наших профилей.
+
 ## Переход на sing-box v1.14.10
 
 23 декабря 2026 года для выпуска выбрали [стабильный тег SagerNet v1.14.10](https://github.com/SagerNet/sing-box/commit/b6687472371b340a3eb800beeba34d899c5df659). Изменения затрагивают в том числе gRPC, WebSocket, DNS и TUN. Сохранили все транспорты предыдущего выпуска. Сборки CLI и Android используют Go 1.26.12 и тег `http2legacy`. В upstream удалены сервисы CCM и OCM. Приложениям с Java-обвязкой libbox нужно реализовать `PlatformInterface.underAppStore()`.
