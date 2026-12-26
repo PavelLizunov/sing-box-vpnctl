@@ -164,7 +164,7 @@ func listenNet(externalControl control.Func, network string, port int) (*net.UDP
 	}
 	conn, err := listener.ListenPacket(context.Background(), network, listenerAddr)
 	if err != nil {
-		return nil, 0, err
+		return nil, port, err
 	}
 
 	// Retrieve port.
@@ -206,13 +206,15 @@ again:
 
 	// Listen on the same port as we're using for ipv4.
 	v6conn, port, err = listenNet(s.externalControl, "udp6", port)
-	if uport == 0 && errors.Is(err, syscall.EADDRINUSE) && tries < 100 {
+	if v4conn != nil && uport == 0 && errors.Is(err, syscall.EADDRINUSE) && tries < 100 {
 		v4conn.Close()
 		tries++
 		goto again
 	}
 	if err != nil && !errors.Is(err, syscall.EAFNOSUPPORT) {
-		v4conn.Close()
+		if v4conn != nil {
+			v4conn.Close()
+		}
 		return nil, 0, err
 	}
 	var fns []ReceiveFunc

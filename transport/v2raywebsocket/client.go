@@ -107,6 +107,9 @@ func (c *Client) upgrade(ctx context.Context, conn net.Conn, requestURL *url.URL
 		conn.Close()
 	})
 	reader, _, err := ws.Dialer{Header: ws.HandshakeHeaderHTTP(headers), Protocols: protocols}.Upgrade(conn, requestURL)
+	if reader != nil {
+		defer ws.PutReader(reader)
+	}
 	if !stop() {
 		err = ctx.Err()
 	}
@@ -118,6 +121,7 @@ func (c *Client) upgrade(ctx context.Context, conn net.Conn, requestURL *url.URL
 		buffer := buf.NewSize(reader.Buffered())
 		_, err = buffer.ReadFullFrom(reader, buffer.FreeLen())
 		if err != nil {
+			buffer.Release()
 			conn.Close()
 			return nil, err
 		}

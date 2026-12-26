@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/sagernet/sing-box/common/dialer"
 	"github.com/sagernet/sing-box/service/powerreport"
@@ -40,6 +41,7 @@ type Endpoint struct {
 	pause          pause.Manager
 	pauseCallback  *list.Element[pause.Callback]
 	stateAccess    sync.Mutex
+	bindRetry      atomic.Pointer[bindRetry]
 }
 
 func NewEndpoint(options EndpointOptions) (*Endpoint, error) {
@@ -275,6 +277,7 @@ func (e *Endpoint) DialContext(ctx context.Context, network string, destination 
 	if !destination.Addr.IsValid() {
 		return nil, E.Cause(os.ErrInvalid, "invalid non-IP destination")
 	}
+	e.retryBindOnDemand(ctx)
 	return e.tunDevice.DialContext(ctx, network, destination)
 }
 
@@ -282,6 +285,7 @@ func (e *Endpoint) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
 	if !destination.Addr.IsValid() {
 		return nil, E.Cause(os.ErrInvalid, "invalid non-IP destination")
 	}
+	e.retryBindOnDemand(ctx)
 	return e.tunDevice.ListenPacket(ctx, destination)
 }
 
@@ -296,6 +300,7 @@ func (e *Endpoint) Close() error {
 	}
 	e.stateAccess.Lock()
 	defer e.stateAccess.Unlock()
+	e.cancelBindRetryLocked()
 	if e.device != nil {
 		e.device.Down()
 		e.device.Close()
@@ -318,7 +323,7 @@ func (e *Endpoint) BindUpdate() error {
 	if e.device == nil || e.pause != nil && e.pause.IsNetworkPaused() {
 		return nil
 	}
-	return e.device.BindUpdate()
+	return e.refreshBindLocked(false, 0)
 }
 
 func (e *Endpoint) onPauseUpdated(event int) {
@@ -335,9 +340,10 @@ func (e *Endpoint) updateNetworkPause(paused bool) {
 		return
 	}
 	if paused {
+		e.cancelBindRetryLocked()
 		e.device.Down()
 	} else {
-		e.device.Up()
+		e.refreshBindLocked(true, 0)
 	}
 }
 

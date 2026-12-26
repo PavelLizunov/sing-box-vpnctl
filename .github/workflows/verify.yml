@@ -51,7 +51,10 @@ jobs:
           go test -race -count=1 -timeout=300s ./device ./conn
 
       - name: Test fork packages with the race detector
-        run: go test -race -count=5 -timeout=600s -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp -ldflags=-checklinkname=0 ./option ./transport/wireguard ./transport/v2rayxhttp
+        run: go test -race -count=5 -timeout=600s -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp,with_grpc -ldflags=-checklinkname=0 ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2raywebsocket ./transport/v2raygrpc
+
+      - name: Repeat listener recovery across scheduler settings
+        run: go test -race -count=8 -cpu=1,4 -timeout=180s -run '^TestEndpointNetworkPauseResume$' -tags with_awg,with_wireguard,with_gvisor -ldflags=-checklinkname=0 ./transport/wireguard
 
       - name: Run the whole suite as upstream does
         run: go test -count=1 -exec sudo -tags "$(cat release/DEFAULT_BUILD_TAGS_OTHERS)" -ldflags "$(cat release/LDFLAGS)" ./...
@@ -60,12 +63,13 @@ jobs:
         run: go test -count=1 -ldflags=-checklinkname=0 ./include
 
       - name: Vet fork packages
-        run: go vet -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2ray ./protocol/wireguard
+        run: go vet -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp,with_grpc ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2raywebsocket ./transport/v2raygrpc ./transport/v2ray ./protocol/wireguard
 
       - name: Build candidate and pinned official AWG peer
         run: |
           TAGS="$(grep -oP 'DEFAULT_TAGS: "\K[^"]+' .github/workflows/release.yml)"
           go build -trimpath -tags "$TAGS" -ldflags '-s -w -checklinkname=0' -o "$RUNNER_TEMP/sing-box-interop" ./cmd/sing-box
+          bash release/check_cli_profile.sh "$RUNNER_TEMP/sing-box-interop"
           git init "$RUNNER_TEMP/official-awg"
           git -C "$RUNNER_TEMP/official-awg" fetch --depth=1 https://github.com/amnezia-vpn/amneziawg-go.git b5928efb6ca19f0153958460c3d141f04abc5c2e
           git -C "$RUNNER_TEMP/official-awg" checkout --detach FETCH_HEAD
@@ -103,6 +107,11 @@ jobs:
           sudo unshare --net --mount --propagation private -- /usr/bin/python3 -B scripts/awg_official_interop.py \
             --isolated-netns --sing-box "$RUNNER_TEMP/sing-box-interop" \
             --official "$RUNNER_TEMP/awg31-reference" \
+            --official-sha256 "$(sha256sum "$RUNNER_TEMP/awg31-reference" | cut -d ' ' -f1)" \
+            --case awg2 --role official_client --resume-control
+          sudo unshare --net --mount --propagation private -- /usr/bin/python3 -B scripts/awg_official_interop.py \
+            --isolated-netns --sing-box "$RUNNER_TEMP/sing-box-interop" \
+            --official "$RUNNER_TEMP/awg31-reference" \
             --official-sha256 "$(sha256sum "$RUNNER_TEMP/awg31-reference" | cut -d ' ' -f1)"
 
       - name: Check TURN and Linux TUN against an isolated coturn peer
@@ -111,6 +120,7 @@ jobs:
           TAGS="$(sed -n 's/^  DEFAULT_TAGS: "\(.*\)"/\1/p' .github/workflows/release.yml)"
           go build -trimpath -tags "$TAGS,with_turn" -ldflags '-s -w -checklinkname=0' \
             -o "$RUNNER_TEMP/sing-box-turn" ./cmd/sing-box
+          bash release/check_cli_profile.sh --turn "$RUNNER_TEMP/sing-box-turn"
           probe_dir=$(sudo mktemp -d /tmp/sing-box-turn-probe.XXXXXX)
           trap 'sudo rm -rf -- "$probe_dir"' EXIT
           sudo install -m 0755 scripts/turn_tun_probe.py "$RUNNER_TEMP/sing-box-turn" "$probe_dir/"
@@ -190,16 +200,8 @@ jobs:
             -o "$RUNNER_TEMP/sing-box" ./cmd/sing-box
           go build -trimpath -tags "$TAGS,with_turn" -ldflags '-s -w -checklinkname=0' \
             -o "$RUNNER_TEMP/sing-box-turn" ./cmd/sing-box
-          build_info=$(go version -m "$RUNNER_TEMP/sing-box")
-          tags=$(sed -n 's/^[[:space:]]*build[[:space:]]*-tags=//p' <<< "$build_info")
-          for feature in with_turnrelay with_trusttunnel with_mieru with_soar with_connectudp; do
-            grep -qw "$feature" <<< "$tags"
-          done
-          if grep -Eq 'cronet-go|with_naive_outbound|with_purego' <<< "$build_info"; then
-            echo 'Cronet found in the release binary metadata'
-            exit 1
-          fi
-          grep -q 'github.com/getlantern/soar' <<< "$build_info"
+          bash release/check_cli_profile.sh "$RUNNER_TEMP/sing-box"
+          bash release/check_cli_profile.sh --turn "$RUNNER_TEMP/sing-box-turn"
           ls -l "$RUNNER_TEMP/sing-box" "$RUNNER_TEMP/sing-box-turn"
 
   vulnerabilities:
@@ -283,5 +285,4 @@ jobs:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
           go run -tags with_turn,with_turnrelay ./cmd/internal/build_libbox -target android
-          unzip -tq libbox.aar
-          unzip -tq libbox-legacy.aar
+          bash release/check_android_profile.sh --turn libbox.aar libbox-legacy.aar

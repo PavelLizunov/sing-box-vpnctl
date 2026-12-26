@@ -135,10 +135,13 @@ class Network:
                 raise Failure("namespace_not_fresh")
         self.change("link", "set", "lo", "up")
         if not offline:
-            self.change("link", "add", "awg-uplink", "type", "dummy")
-            self.change("address", "add", "192.0.2.1/32", "dev", "awg-uplink")
-            self.change("link", "set", "awg-uplink", "up")
-            self.change("route", "add", "default", "dev", "awg-uplink")
+            self.add_uplink()
+
+    def add_uplink(self):
+        self.change("link", "add", "awg-uplink", "type", "dummy")
+        self.change("address", "add", "192.0.2.1/32", "dev", "awg-uplink")
+        self.change("link", "set", "awg-uplink", "up")
+        self.change("route", "add", "default", "dev", "awg-uplink")
 
     def guard(self):
         if net_inode() != self.inode or net_inode() == os.stat("/proc/1/ns/net").st_ino:
@@ -444,15 +447,23 @@ def scenario(args, network, case, role, key_material, wrong=False):
         wait_ready(lambda: listener_ready(health_port), processes)
         if native_server:
             wait_ready(lambda: listener_ready(probe_http), processes)
+        if args.resume_control:
+            wait_ready(lambda: b"missing default interface" in log_path.read_bytes(), processes)
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as holder:
+                holder.bind(("0.0.0.0", sing_port))
+                network.add_uplink()
+                wait_ready(lambda: b"unable to update bind" in log_path.read_bytes().lower(), processes)
+            wait_ready(lambda: any(int(line.split()[1].split(":")[-1], 16) == sing_port
+                                   for line in Path("/proc/net/udp").read_text().splitlines()[1:]), processes, 15)
         http = http_probe(probe_address, probe_http, args.timeout)
         alive(processes)
         udp = udp_probe(probe_address, probe_udp, args.timeout)
         alive(processes)
         handshake = handshake_seen(socket_path)
         offline = b"missing default interface" in log_path.read_bytes()
-        passed = not offline and ((http == "timeout" and udp == "timeout" and not handshake) if wrong else (
+        passed = (offline == args.resume_control) and ((http == "timeout" and udp == "timeout" and not handshake) if wrong else (
                   http == "ok" and udp == "ok" and handshake))
-        return {"pass": passed, "http": http, "udp": udp, "native_handshake": handshake,
+        return {"pass": passed, "resume_control": args.resume_control, "http": http, "udp": udp, "native_handshake": handshake,
                 "alive": True, "missing_default_interface": offline}
 
 
@@ -467,13 +478,17 @@ def main():
     parser.add_argument("--timeout", type=float, default=12)
     parser.add_argument("--offline-control", action="store_true",
                         help="omit dummy default route; requires awg2/official_server and is expected to fail")
+    parser.add_argument("--resume-control", action="store_true",
+                        help="start offline and hold the server port during wake, then require TCP and UDP recovery")
     args = parser.parse_args()
+    if args.resume_control and (args.case != "awg2" or args.role != "official_client"):
+        raise Failure("arguments")
     if not 3 <= args.timeout <= 30 or (args.offline_control and
             (args.case != "awg2" or args.role != "official_server")):
         raise Failure("arguments")
     os.umask(0o077)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    network = Network(args.isolated_netns, args.offline_control)
+    network = Network(args.isolated_netns, args.offline_control or args.resume_control)
     args.sing_box = args.sing_box.resolve(strict=True)
     args.official = args.official.resolve(strict=True)
     for binary in (args.sing_box, args.official):

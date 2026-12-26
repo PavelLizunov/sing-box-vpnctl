@@ -101,6 +101,7 @@ jobs:
             -tags "$DEFAULT_TAGS" \
             -ldflags "-s -w -checklinkname=0 -X github.com/sagernet/sing-box/constant.Version=${{ steps.ver.outputs.version }}" \
             -o dist/sing-box.exe ./cmd/sing-box
+          bash release/check_cli_profile.sh dist/sing-box.exe
 
       - name: Package ZIP
         run: |
@@ -167,6 +168,7 @@ jobs:
             -tags "$DEFAULT_TAGS" \
             -ldflags "-s -w -checklinkname=0 -X github.com/sagernet/sing-box/constant.Version=${{ steps.ver.outputs.version }}" \
             -o dist/sing-box ./cmd/sing-box
+          bash release/check_cli_profile.sh dist/sing-box
 
       - name: Package Tarball
         run: |
@@ -223,6 +225,7 @@ jobs:
             -tags "$DEFAULT_TAGS" \
             -ldflags "-s -w -checklinkname=0 -X github.com/sagernet/sing-box/constant.Version=${{ steps.ver.outputs.version }}" \
             -o dist/sing-box-amd64 ./cmd/sing-box
+          bash release/check_cli_profile.sh dist/sing-box-amd64
 
       - name: Build macOS arm64
         env:
@@ -234,6 +237,7 @@ jobs:
             -tags "$DEFAULT_TAGS" \
             -ldflags "-s -w -checklinkname=0 -X github.com/sagernet/sing-box/constant.Version=${{ steps.ver.outputs.version }}" \
             -o dist/sing-box-arm64 ./cmd/sing-box
+          bash release/check_cli_profile.sh dist/sing-box-arm64
 
       - name: Create and verify Universal Binary
         shell: bash

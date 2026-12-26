@@ -49,6 +49,7 @@ type Device struct {
 		bind          conn.Bind // bind interface
 		netlinkCancel *rwcancel.RWCancel
 		port          uint16 // listening port
+		portExplicit  bool   // port was explicitly requested and must survive failed binds
 		fwmark        uint32 // mark value (0 = disabled)
 		brokenRoaming bool
 		rebindPending atomic.Bool
@@ -808,22 +809,22 @@ func (device *Device) BindUpdate() error {
 	}
 
 	// bind to new port
-	var err error
-	var recvFns []conn.ReceiveFunc
 	netc := &device.net
-
-	recvFns, netc.port, err = netc.bind.Open(netc.port)
-	if err != nil {
+	requestedPort := netc.port
+	if !netc.portExplicit {
 		netc.port = 0
+	}
+	recvFns, actualPort, err := netc.bind.Open(requestedPort)
+	if err != nil {
 		return err
 	}
 
 	netc.netlinkCancel, err = device.startRouteListener(netc.bind)
 	if err != nil {
 		netc.bind.Close()
-		netc.port = 0
 		return err
 	}
+	netc.port = actualPort
 
 	// set fwmark
 	if netc.fwmark != 0 {
