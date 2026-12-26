@@ -51,7 +51,7 @@ jobs:
           go test -race -count=1 -timeout=300s ./device ./conn
 
       - name: Test fork packages with the race detector
-        run: go test -race -count=5 -timeout=600s -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp -ldflags=-checklinkname=0 ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2raywebsocket ./transport/v2raygrpc
+        run: go test -race -count=5 -timeout=600s -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp,with_grpc -ldflags=-checklinkname=0 ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2raywebsocket ./transport/v2raygrpc
 
       - name: Run the whole suite as upstream does
         run: go test -count=1 -exec sudo -tags "$(cat release/DEFAULT_BUILD_TAGS_OTHERS)" -ldflags "$(cat release/LDFLAGS)" ./...
@@ -60,7 +60,7 @@ jobs:
         run: go test -count=1 -ldflags=-checklinkname=0 ./include
 
       - name: Vet fork packages
-        run: go vet -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2raywebsocket ./transport/v2raygrpc ./transport/v2ray ./protocol/wireguard
+        run: go vet -tags with_awg,with_wireguard,with_gvisor,with_utls,with_xhttp,with_grpc ./option ./transport/wireguard ./transport/v2rayxhttp ./transport/v2raywebsocket ./transport/v2raygrpc ./transport/v2ray ./protocol/wireguard
 
       - name: Build candidate and pinned official AWG peer
         run: |
@@ -132,6 +132,43 @@ jobs:
             ${{ runner.temp }}/sing-box-turn
           if-no-files-found: error
           retention-days: 3
+
+      - name: Compare upgrade allocations and Linux profiles for this review
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          base=$(cut -d' ' -f1 release/FORK_UPSTREAM_BASE)
+          git show "$base:transport/v2raywebsocket/client.go" > "$RUNNER_TEMP/original-ws.go"
+          git show "$base:transport/v2raygrpc/client.go" > "$RUNNER_TEMP/original-grpc.go"
+          printf '{"Replace":{"transport/v2raywebsocket/client.go":"%s/original-ws.go"}}\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/ws.json"
+          printf '{"Replace":{"transport/v2raygrpc/client.go":"%s/original-grpc.go","transport/v2raygrpc/vpnctl_dial.go":""}}\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/grpc.json"
+          if go test -overlay "$RUNNER_TEMP/grpc.json" -ldflags=-checklinkname=0 -run '^TestGRPCDialCancellation$/^caller$' -timeout=30s ./transport/v2raygrpc > "$RUNNER_TEMP/control" 2>&1; then
+            echo 'Original gRPC unexpectedly passed the cancellation test'
+            exit 1
+          fi
+          grep -F 'waiting dial ignored its own deadline' "$RUNNER_TEMP/control" || { cat "$RUNNER_TEMP/control"; exit 1; }
+          echo 'Control confirmed, rechecking the new implementation'
+          go test -count=3 -timeout=60s -tags with_grpc -ldflags=-checklinkname=0 ./transport/v2raygrpc ./transport/v2ray
+          for variant in original updated; do
+            echo "Upgrade benchmark $variant"
+            flags=()
+            if [[ "$variant" == original ]]; then flags=(-overlay "$RUNNER_TEMP/ws.json"); fi
+            go test "${flags[@]}" -ldflags=-checklinkname=0 -run '^TestWebSocketUpgradeBufferedFrame$' -bench '^BenchmarkWebSocketUpgrade$' -benchmem -benchtime=1s -count=5 ./transport/v2raywebsocket
+          done
+          tags=$(sed -n 's/^  DEFAULT_TAGS: "\(.*\)"/\1/p' .github/workflows/release.yml)
+          for profile in release subscription no-relay turn full; do
+            case "$profile" in
+              release) selected=$tags ;;
+              subscription) selected=${tags%,with_soar,with_connectudp} ;;
+              no-relay) selected=${tags/,with_turnrelay/} ;;
+              turn) selected="$tags,with_turn" ;;
+              full) selected=$(cat release/DEFAULT_BUILD_TAGS_OTHERS) ;;
+            esac
+            output="$RUNNER_TEMP/profile-$profile"
+            go build -trimpath -mod=readonly -buildvcs=false -tags "$selected" -ldflags '-s -w -checklinkname=0' -o "$output" ./cmd/sing-box
+            echo "Measured $profile bytes=$(stat -c%s "$output") gz=$(gzip -nc -6 "$output" | wc -c) modules=$(go version -m "$output" | grep -c $'\tdep\t')"
+          done
 
   embedded:
     name: Embedded WireGuard on ${{ matrix.os }}
