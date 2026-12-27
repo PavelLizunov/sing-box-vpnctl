@@ -12,6 +12,7 @@
 #           into an owned file and keep the hook a one-line call.
 
 [owned]
+.github/workflows/android.yml
 .github/workflows/ci.yml
 .github/workflows/release.yml
 .github/workflows/verify.yml
@@ -58,6 +59,8 @@ release/FORK_OWNED
 release/FORK_UPSTREAM_BASE
 release/check_android_profile.sh
 release/check_cli_profile.sh
+release/ci_scope.sh
+release/stage_assets.sh
 release/fork_boundary_test.py
 release/hygiene/*
 release/security_workflow_test.py

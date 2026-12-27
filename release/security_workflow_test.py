@@ -21,12 +21,16 @@ SOURCE_EXTRAS = ("with_acme", "with_cloudflared", "with_openvpn", "with_openconn
 
 class ReleaseSecurityTests(unittest.TestCase):
     def test_action_pins(self):
-        for workflow in (WORKFLOW, WORKFLOW.with_name("ci.yml"), WORKFLOW.with_name("verify.yml")):
+        for name in ("ci.yml", "verify.yml", "release.yml", "android.yml", "transport-upstreams.yml"):
+            workflow = WORKFLOW.with_name(name)
             for action in re.findall(r"uses:\s+([^\s]+)", workflow.read_text()):
+                if action == "./.github/workflows/android.yml":
+                    self.assertIn(name, ("verify.yml", "release.yml"))
+                    continue
                 self.assertRegex(action, r"^[^@]+@[0-9a-f]{40}$", workflow.name)
 
     def test_fork_workflows_pin_patched_go(self):
-        for name in ("ci.yml", "verify.yml", "release.yml"):
+        for name in ("ci.yml", "verify.yml", "release.yml", "android.yml"):
             versions = re.findall(r"go-version:\s*['\"]?([\d.x]+)", (WORKFLOW.parent / name).read_text())
             self.assertTrue(versions, name)
             for version in versions:
@@ -52,6 +56,81 @@ class ReleaseSecurityTests(unittest.TestCase):
         self.assertIn("actions/attest@", text)
         self.assertIn("attestations: write", text)
         self.assertIn("--verify-tag", text)
+
+
+class PipelineTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def git(self, *args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=CI", "-c", "user.email=ci@example.org", *args],
+            cwd=self.root, text=True,
+        ).strip()
+
+    def commit(self, paths):
+        for path in paths:
+            file = self.root / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("test\n")
+        self.git("add", "-A")
+        self.git("commit", "--allow-empty", "-qm", "fixture")
+        return self.git("rev-parse", "HEAD")
+
+    def scope(self, base):
+        return subprocess.check_output(
+            ["bash", ROOT / "release/ci_scope.sh", base], cwd=self.root, text=True,
+        ).splitlines()
+
+    def test_only_known_documentation_skips_compilation(self):
+        self.git("init", "-q")
+        initial = self.commit([])
+        docs = self.commit(["README.md", "docs/vpnctl/build.md", "release/v1-vpnctl.2.md"])
+        self.assertEqual(self.scope(initial), ["code=false", "android=false"])
+        tests = self.commit(["transport/wireguard/example_test.go"])
+        self.assertEqual(self.scope(docs), ["code=true", "android=false"])
+        sources = self.commit(["common/example.go", "docs/vpnctl/another.md"])
+        self.assertEqual(self.scope(tests), ["code=true", "android=true"])
+        self.git("mv", "common/example.go", "docs/vpnctl/moved.md")
+        self.commit([])
+        for base in (sources, "", "0" * 40, "unknown"):
+            self.assertEqual(self.scope(base), ["code=true", "android=true"])
+
+    def test_release_includes_only_complete_libraries_and_archives(self):
+        version = "1.14.11-vpnctl.2"
+        inputs = self.root / "artifacts"
+        expected = set()
+        for platform in ("linux-amd64", "linux-arm64", "linux-armv7", "windows-amd64", "windows-arm64", "darwin-universal"):
+            directory = inputs / platform
+            directory.mkdir(parents=True)
+            for extension in ("zip", "tar.gz"):
+                if platform.startswith("windows") and extension != "zip":
+                    continue
+                if platform.startswith("linux") and extension != "tar.gz":
+                    continue
+                name = f"sing-box-{version}-{platform}.{extension}"
+                (directory / name).write_text(name)
+                expected.add(name)
+        for profile in ("android-aar", "android-part-arm"):
+            (inputs / profile).mkdir()
+            for library in ("libbox", "libbox-legacy"):
+                (inputs / profile / f"{library}.aar").write_text(profile)
+                expected.update((f"{library}.aar", f"{library}-{version}.aar"))
+
+        command = ["bash", ROOT / "release/stage_assets.sh", version]
+        subprocess.run(command, cwd=self.root, check=True, capture_output=True)
+        out = self.root / "release-assets"
+        self.assertEqual({p.name for p in out.iterdir()}, expected | {f"{f}.sha256" for f in expected} | {"SHA256SUMS"})
+        for file in out.glob("*.aar"):
+            self.assertEqual(file.read_text(), "android-aar")
+        subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out, check=True, capture_output=True)
+        self.assertEqual(len((out / "SHA256SUMS").read_text().splitlines()), 11)
+        out.rename(self.root / "previous")
+        (inputs / "android-aar/libbox-legacy.aar").unlink()
+        self.assertNotEqual(subprocess.run(command, cwd=self.root, capture_output=True).returncode, 0)
+        self.assertFalse((out / "SHA256SUMS").exists())
 
 
 class BuildProfileTests(unittest.TestCase):
