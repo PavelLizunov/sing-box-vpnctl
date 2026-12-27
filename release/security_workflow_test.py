@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import textwrap
 from tempfile import TemporaryDirectory
 import unittest
 import warnings
@@ -84,6 +85,35 @@ class PipelineTests(unittest.TestCase):
             ["bash", ROOT / "release/ci_scope.sh", base], cwd=self.root, text=True,
         ).splitlines()
 
+    def test_only_superseded_pull_requests_share_a_queue(self):
+        ci = WORKFLOW.with_name("ci.yml").read_text()
+        self.assertIn("group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}", ci)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", ci)
+
+    def test_required_check_rejects_skipped_or_failed_work(self):
+        ci = WORKFLOW.with_name("ci.yml").read_text()
+        gate = ci.split("  smoke-test:\n", 1)[1]
+        self.assertIn("needs: [scope, core, transports, android]", gate)
+        self.assertIn("if: always()", gate)
+        command = textwrap.dedent(gate.split("        run: |\n", 1)[1])
+        keys = ("SCOPE", "CODE", "ANDROID", "CORE_RESULT", "TRANSPORT_RESULT", "ANDROID_RESULT")
+        for statuses, success in (
+            ("success true true success success success", True),
+            ("success true false success success skipped", True),
+            ("success false false skipped skipped skipped", True),
+            ("success false true skipped skipped success", False),
+            ("failure false false skipped skipped skipped", False),
+            ("success true true skipped success success", False),
+            ("success true true success cancelled success", False),
+            ("success true true success success failure", False),
+            ("success true true success success skipped", False),
+            ("success true false success failure skipped", False),
+        ):
+            with self.subTest(statuses=statuses):
+                env = dict(zip(keys, statuses.split(), strict=True))
+                result = subprocess.run(["bash", "-ec", command], env=env)
+                self.assertEqual(result.returncode == 0, success)
+
     def test_only_known_documentation_skips_compilation(self):
         self.git("init", "-q")
         initial = self.commit([])
@@ -97,6 +127,10 @@ class PipelineTests(unittest.TestCase):
         self.commit([])
         for base in (sources, "", "0" * 40, "unknown"):
             self.assertEqual(self.scope(base), ["code=true", "android=true"])
+        for path in ("go.work", "common/data.dat", "third_party/source.S", ".github/workflows/android.yml"):
+            base = self.git("rev-parse", "HEAD")
+            self.commit([path])
+            self.assertEqual(self.scope(base), ["code=true", "android=true"], path)
 
     def test_release_includes_only_complete_libraries_and_archives(self):
         version = "1.14.11-vpnctl.2"

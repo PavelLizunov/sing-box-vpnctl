@@ -143,8 +143,6 @@ func TestOriginalServerResolverFailover(t *testing.T) {
 		io.WriteString(w, payload)
 	}))
 	t.Cleanup(backend.Close)
-	port, publicKey := startOriginalServer(t, serverBinary, backend.Listener.Addr().String())
-	backup := M.ParseSocksaddrHostPort("127.0.0.1", port)
 
 	for _, test := range []struct {
 		name             string
@@ -154,6 +152,9 @@ func TestOriginalServerResolverFailover(t *testing.T) {
 		{name: "established path goes silent", primaryAvailable: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			port, publicKey := startOriginalServer(t, serverBinary, backend.Listener.Addr().String())
+			backup := M.ParseSocksaddrHostPort("127.0.0.1", port)
+			t.Parallel()
 			primary, forwarding := startResolver(t, backup, test.primaryAvailable)
 			outside, err := net.ListenPacket("udp4", "127.0.0.1:0")
 			require.NoError(t, err)

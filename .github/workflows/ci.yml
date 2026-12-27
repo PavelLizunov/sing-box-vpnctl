@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -278,11 +278,9 @@ jobs:
           ANDROID_RESULT: ${{ needs.android.result }}
         run: |
           test "$SCOPE" = success
-          case "$CODE:$CORE_RESULT:$TRANSPORT_RESULT" in
-            true:success:success|false:skipped:skipped) ;;
-            *) exit 1 ;;
-          esac
-          case "$ANDROID:$ANDROID_RESULT" in
-            true:success|false:skipped) ;;
+          case "$CODE:$ANDROID:$CORE_RESULT:$TRANSPORT_RESULT:$ANDROID_RESULT" in
+            true:true:success:success:success) ;;
+            true:false:success:success:skipped) ;;
+            false:false:skipped:skipped:skipped) ;;
             *) exit 1 ;;
           esac

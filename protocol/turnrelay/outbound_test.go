@@ -179,6 +179,7 @@ func startUDPEcho(t *testing.T) *net.UDPAddr {
 }
 
 func TestExitSurvivesRelayRestart(t *testing.T) {
+	t.Parallel()
 	address, stop := listenTURN(t, "127.0.0.1:0")
 	exitAddr, fingerprint := startExitServer(t, obfs.ModeDTLS)
 	out := testOutbound(t, address, exitAddr, fingerprint, 2, "dtls")
@@ -233,6 +234,7 @@ func TestExitSurvivesRelayRestart(t *testing.T) {
 }
 
 func TestExitRecoversAfterImmediateRelayRestart(t *testing.T) {
+	t.Parallel()
 	address, stop := listenTURN(t, "127.0.0.1:0")
 	exitAddr, fingerprint := startExitServer(t, obfs.ModeDTLS)
 	out := testOutbound(t, address, exitAddr, fingerprint, 2, "dtls")
@@ -282,6 +284,7 @@ func (c *dropProbeEchoConn) Write(b []byte) (int, error) {
 }
 
 func TestExitKeepsLiveStreamWithoutProbeReplies(t *testing.T) {
+	t.Parallel()
 	cert, err := obfs.GenerateServerCert()
 	require.NoError(t, err)
 	listener, err := obfs.Listen(obfs.ModeDTLS, "127.0.0.1:0", obfs.ListenOptions{Cert: &cert})
@@ -404,6 +407,7 @@ func TestExitOverStaticTURN(t *testing.T) {
 }
 
 func TestExitRejectsWrongPin(t *testing.T) {
+	t.Parallel()
 	turnAddr := startTURNServer(t)
 	exitAddr, _ := startExitServer(t, obfs.ModeSRTP)
 	otherCert, err := obfs.GenerateServerCert()
