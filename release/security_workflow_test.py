@@ -85,6 +85,41 @@ class PipelineTests(unittest.TestCase):
             ["bash", ROOT / "release/ci_scope.sh", base], cwd=self.root, text=True,
         ).splitlines()
 
+    def test_wireguard_requires_native_execution_and_propagates_test_failure(self):
+        fake_go = self.root / "go"
+        fake_go.write_text("""#!/usr/bin/env bash
+set -eu
+case "$*" in
+    'env GOHOSTOS') echo "$HOST_OS" ;;
+    'env GOHOSTARCH') echo "$HOST_ARCH" ;;
+    'env GOOS') echo "$TARGET_OS" ;;
+    'env GOARCH') echo "$TARGET_ARCH" ;;
+    version) echo 'go version' ;;
+    'test -count=1 -timeout=300s ./device ./conn')
+        [[ "$GOTOOLCHAIN" = local && "$GOWORK" = off ]]
+        echo tested
+        exit 17 ;;
+    *) exit 5 ;;
+esac
+""")
+        fake_go.chmod(0o755)
+        for platform, host, arch, target, target_arch, expected in (
+            ("macOS", "darwin", "arm64", "darwin", "arm64", 17),
+            ("Windows", "windows", "amd64", "windows", "amd64", 17),
+            ("macOS", "linux", "arm64", "darwin", "arm64", 1),
+            ("macOS", "darwin", "arm64", "darwin", "amd64", 1),
+            ("Windows", "windows", "amd64", "linux", "amd64", 1),
+            ("macOS", "windows", "amd64", "windows", "amd64", 1),
+            ("Linux", "linux", "amd64", "linux", "amd64", 2),
+        ):
+            with self.subTest(platform=platform, host=host, target=target, arch=target_arch):
+                env = dict(os.environ, PATH=f"{self.root}{os.pathsep}{os.environ['PATH']}",
+                           HOST_OS=host, HOST_ARCH=arch, TARGET_OS=target, TARGET_ARCH=target_arch)
+                result = subprocess.run(["bash", ROOT / "release/check_wireguard_native.sh", platform],
+                                        cwd=self.root, env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertEqual("tested" in result.stdout, expected == 17)
+
     def test_only_superseded_pull_requests_share_a_queue(self):
         ci = WORKFLOW.with_name("ci.yml").read_text()
         self.assertIn("group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}", ci)
