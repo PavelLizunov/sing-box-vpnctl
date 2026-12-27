@@ -1,6 +1,7 @@
 """Report changes since the maintained transport research baselines."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import datetime
 import fnmatch
 import http.client
@@ -104,7 +105,8 @@ def inspect_repository(entry):
 
 
 def collect(manifest):
-    repositories = [inspect_repository(entry) for entry in manifest["repositories"]]
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        repositories = list(executor.map(inspect_repository, manifest["repositories"]))
     known = {row["repo"].lower() for row in repositories}
     discovery = {}
     errors = {}

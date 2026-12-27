@@ -39,9 +39,11 @@ The `with_turn` build registers the client in `include/turn.go` through the exis
 
 ## Checks
 
-- `ci.yml`, on every pull request: the fork boundary, the comment rule, tests of the embedded device and bind (also with the race detector), AWG transport tests, security regressions, a build with the release tags and a configuration check.
-- `verify.yml`, on demand or by pushing a `verify/*` branch: the whole upstream test suite, the embedded tests on macOS and Windows, cross-builds for the six release targets, the Android library, a vulnerability report.
-- `release.yml`, on a tag: builds the exact tagged commit, publishes checksums and build attestations, never replaces an existing release.
+- `ci.yml` checks the fork boundary and workflow rules on pull requests and pushes to `main`. Pull requests also enforce the comment rule. Only edits confined to known documentation skip compilation. Go tests and release configuration checks run alongside TurnRelay and DNSTT tests. Changes to Android build inputs also run the ARM64 subscription builds. The required `Build & Smoke Test` job checks the outcome of every selected job. A newer pull request revision cancels its predecessor. Each push to `main` runs independently.
+- `verify.yml` runs on demand and on pushes to `verify/**`. The full Go suite, race detector and vet, isolated network tests, macOS and Windows device tests, six cross-builds, vulnerability scan and Android builds run independently. Cross-builds and Android builds cache compiler output separately for each target.
+- `android.yml` builds both API levels for four architectures in parallel. The upstream AAR merger checks the shared entries before combining the native libraries. Both complete archives must pass the release profile checks. Verify also builds and checks the optional TURN profile.
+- `release.yml` builds the exact tagged commit without restoring CI caches. Publication takes only the seven platform archives and two complete Android libraries. It creates versioned copies, checksums and build attestations and refuses to replace an existing release.
+- `transport-upstreams.yml` checks up to four repositories at once each week or on demand. The report preserves inventory order and records partial failures.
 
 ## Taking a new upstream version
 
