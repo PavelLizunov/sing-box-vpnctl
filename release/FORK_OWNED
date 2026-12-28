@@ -59,6 +59,7 @@ release/FORK_OWNED
 release/FORK_UPSTREAM_BASE
 release/check_android_profile.sh
 release/check_cli_profile.sh
+release/check_wireguard_native.sh
 release/ci_scope.sh
 release/stage_assets.sh
 release/fork_boundary_test.py
